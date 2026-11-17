@@ -414,6 +414,7 @@ fun QuranScreen(
     viewModel: QuranViewModel = viewModel(),
     onOpenReciters: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
+    onOpenGroupKhatmah: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
     /** Opens the video maker, on a given ayah (from its meaning sheet) or on the last choice (nulls). */
     onMakeVideo: (Int?, Int?) -> Unit = { _, _ -> },
@@ -548,6 +549,18 @@ fun QuranScreen(
     }
     var currentTheme by remember { mutableStateOf(QuranThemeMode.DAY) }
     var hifzNeedsMic by remember { mutableStateOf(false) }
+    // Hifz needs its model: the first time, a popup offers the one-time download and Hifz opens only once it is there.
+    var hifzGate by remember { mutableStateOf(false) }
+    if (hifzGate) {
+        val hifzAr = lang == "ar"
+        PackDownloadDialog(
+            packId = "hifz", ar = hifzAr,
+            why = if (hifzAr) "يحتاج وضع الحفظ إلى نموذج صغير يصحّح تلاوتك كلمة بكلمة على هاتفك، دون إرسال صوتك لأحد."
+            else "Hifz mode needs a small model that checks your recitation word by word on your phone, without sending your voice to anyone.",
+            onReady = { hifzGate = false; hifzMode = true },
+            onDismiss = { hifzGate = false },
+        )
+    }
     val hifzScope = rememberCoroutineScope()
     val askHifzMic = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission(),
@@ -590,6 +603,7 @@ fun QuranScreen(
                     onOpenPlayer = onOpenPlayer,
                     onOpenSaved = onOpenSaved,
                     onOpenReciters = onOpenReciters,
+                    onOpenGroupKhatmah = onOpenGroupKhatmah,
                     onMakeVideo = { onMakeVideo(null, null) },
                     onOpen = { chapter, ayah ->
                         hifzMode = false
@@ -1242,7 +1256,11 @@ fun QuranScreen(
                             open = openPanel,
                             hifzOn = hifzMode,
                             onListen = { openPanel = if (openPanel == ReaderPanel.LISTEN) null else ReaderPanel.LISTEN },
-                            onHifz = { hifzMode = !hifzMode; openPanel = null },
+                            onHifz = {
+                                openPanel = null
+                                if (!hifzMode && !io.github.sammynashed.emran.data.packs.Packs.isInstalled(hifzContext, "hifz")) hifzGate = true
+                                else hifzMode = !hifzMode
+                            },
                             onDisplay = { openPanel = if (openPanel == ReaderPanel.DISPLAY) null else ReaderPanel.DISPLAY },
                         )
                     }

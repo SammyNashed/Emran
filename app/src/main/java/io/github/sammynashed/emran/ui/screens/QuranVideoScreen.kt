@@ -50,6 +50,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -127,6 +128,18 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
 
+    // The nature clips are an optional pack: the first time, offer the download and stay until it is there.
+    val packChanges by io.github.sammynashed.emran.data.packs.Packs.changes.collectAsState()
+    val bgReady = remember(packChanges) { io.github.sammynashed.emran.data.packs.Packs.isInstalled(context, "video-bg") }
+    if (!bgReady) {
+        PackDownloadDialog(
+            packId = "video-bg", ar = ar,
+            why = if (ar) "تحتاج فيديوهات الآيات إلى مقاطع الطبيعة التي تُعرض خلف الآية." else "Ayah videos need the nature clips that play behind the verse.",
+            onReady = {}, onDismiss = onBack,
+        )
+        return
+    }
+
     val chapters by produceState<List<QuranChapter>>(emptyList()) {
         value = withContext(Dispatchers.IO) { runCatching { QuranRepository(context.applicationContext).getChapters() }.getOrDefault(emptyList()) }
     }
@@ -138,7 +151,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
     var reciterId by remember { mutableStateOf(prefs.getString("reciter", null) ?: Reciters.chosen(context).id) }
     var clipId by remember { mutableStateOf(prefs.getString("clip", null) ?: VideoBackgrounds.ALL.first().id) }
     var category by remember { mutableStateOf("all") }
-    var explainId by remember { mutableStateOf(prefs.getString("explain", null) ?: QuranVideoMaker.defaultExplain(lang)) }
+    var explainId by remember { mutableStateOf(prefs.getString("explain", null)?.takeIf { QuranVideoMaker.explainAvailable(context, it) } ?: QuranVideoMaker.defaultExplain(lang)) }
     var showReciter by remember { mutableStateOf(prefs.getBoolean("show_reciter", true)) }
     var aspectKey by remember { mutableStateOf(prefs.getString("aspect", null) ?: "9:16") }
     var quality by remember { mutableIntStateOf(prefs.getInt("quality", 720)) }
@@ -200,20 +213,24 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
             try {
                 work = Work.Downloading(0, 1)
                 val files = QuranVideoMaker.prepareAudio(context, spec) { d, t -> work = Work.Downloading(d, t) }
-                val segs = QuranVideoMaker.segments(context, spec, files)
+                // One seamless track: separate files left a ~30 ms dropout at every join.
+                val joined = QuranVideoMaker.joinAudio(context, files)
+                val segs = QuranVideoMaker.segments(context, spec, files, joined?.durationsUs)
                 if (segs.last().endUs > QuranVideoMaker.MAX_US + 30_000_000L) {
                     work = Work.Failed(if (ar) "التلاوة أطول من ٥ دقائق. اختر آيات أقل." else "The recitation is longer than 5 minutes. Choose fewer ayat.")
                     return@launch
                 }
                 work = Work.Rendering(0)
                 val out = File(QuranVideoMaker.outputDir(context), "Emran-${chapter?.transliteration?.replace(Regex("[^A-Za-z-]"), "") ?: surah}-$from-$to.mp4")
-                QuranVideoMaker.render(context, spec, name, nameEn, files, segs, out) { work = Work.Rendering(it) }
+                QuranVideoMaker.render(context, spec, name, nameEn, joined?.let { listOf(it.file) } ?: files, segs, out) { work = Work.Rendering(it) }
                 work = Work.Done(out)
             } catch (e: CancellationException) {
                 work = Work.Idle
                 throw e
             } catch (e: java.io.IOException) {
-                work = Work.Failed(if (ar) "تعذّر تنزيل التلاوة. تأكد من الاتصال بالإنترنت وحاول مجددًا." else "Couldn't download the recitation. Check your connection and try again.")
+                android.util.Log.e("QuranVideo", "recitation download failed", e)
+                // Name the site: when one network blocks it, the person can tell it isn't their phone.
+                work = Work.Failed(if (ar) "تعذّر تنزيل التلاوة من everyayah.com. تأكد من الاتصال، أو جرّب شبكة أخرى." else "Couldn't download the recitation from everyayah.com. Check your connection, or try another network.")
             } catch (e: Exception) {
                 android.util.Log.e("QuranVideo", "export failed", e)
                 work = Work.Failed(if (ar) "تعذّر إنشاء الفيديو على هذا الهاتف." else "Couldn't make the video on this phone.")
@@ -228,7 +245,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
     DisposableEffect(Unit) { onDispose { player.release() } }
     val done = work as? Work.Done
     LaunchedEffect(clip.id, done?.file) {
-        val uri = done?.file?.let { android.net.Uri.fromFile(it).toString() } ?: clip.uri
+        val uri = done?.file?.let { android.net.Uri.fromFile(it).toString() } ?: clip.uri(context)
         player.setMediaItem(MediaItem.fromUri(uri))
         player.volume = if (done != null) 1f else 0f
         player.prepare()
@@ -237,6 +254,8 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
 
     // ---- hear a reciter read the chosen ayat before making anything
     var listeningTo by remember { mutableStateOf<String?>(null) }
+    var listenLoading by remember { mutableStateOf(false) }
+    var listenJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val listener = remember {
         ExoPlayer.Builder(context).build().apply {
             addListener(object : Player.Listener {
@@ -250,15 +269,26 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
     }
     DisposableEffect(Unit) { onDispose { listener.release() } }
     fun listen(r: io.github.sammynashed.emran.data.audio.Reciter) {
-        if (listeningTo == r.id) { listener.stop(); listeningTo = null; return }
+        if (listeningTo == r.id) { listenJob?.cancel(); listener.stop(); listeningTo = null; listenLoading = false; return }
         player.pause()
-        listener.setMediaItems(QuranVideoMaker.previewUris(context, r, surah, from, to).map { MediaItem.fromUri(it) })
-        listener.prepare(); listener.play()
         listeningTo = r.id
+        listenLoading = true
+        listenJob?.cancel()
+        listenJob = scope.launch {
+            val f = QuranVideoMaker.previewAudio(context, r, surah, from, to)
+            listenLoading = false
+            if (f == null) {
+                listeningTo = null
+                Toast.makeText(context, if (ar) "تعذّر تشغيل التلاوة. تأكد من الاتصال بالإنترنت." else "Couldn't play the recitation. Check your connection.", Toast.LENGTH_SHORT).show()
+            } else {
+                listener.setMediaItem(MediaItem.fromUri(android.net.Uri.fromFile(f)))
+                listener.prepare(); listener.play()
+            }
+        }
     }
     // A different range means a different preview: stop the old one.
-    LaunchedEffect(surah, from, to) { if (listeningTo != null) { listener.stop(); listeningTo = null } }
-    LaunchedEffect(busy) { if (busy && listeningTo != null) { listener.stop(); listeningTo = null } }
+    LaunchedEffect(surah, from, to) { if (listeningTo != null) { listenJob?.cancel(); listener.stop(); listeningTo = null; listenLoading = false } }
+    LaunchedEffect(busy) { if (busy && listeningTo != null) { listenJob?.cancel(); listener.stop(); listeningTo = null; listenLoading = false } }
 
     var showSurah by remember { mutableStateOf(false) }
     var showFrom by remember { mutableStateOf(false) }
@@ -347,7 +377,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
                     GlassDivider()
                     SettingsRow(Icons.Default.GraphicEq, if (ar) "القارئ" else "Reciter",
                         { if (!busy) showReciterPick = true }, value = if (ar) reciter.ar else reciter.en, minHeight = 50.dp,
-                        trailing = { Spacer(Modifier.width(8.dp)); ListenButton(listeningTo == reciter.id, ar) { if (!busy) listen(reciter) } })
+                        trailing = { Spacer(Modifier.width(8.dp)); ListenButton(listeningTo == reciter.id, listenLoading, ar) { if (!busy) listen(reciter) } })
                 }
                 Text(
                     when {
@@ -437,15 +467,43 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
 
     // ---- pickers
     if (showSurah) {
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (surah - 3).coerceAtLeast(0))
+        var query by remember { mutableStateOf("") }
+        val q = query.trim()
+        val shown = remember(chapters, q) {
+            if (q.isEmpty()) chapters else {
+                val nq = normalizeArabic(q); val lq = q.lowercase().replace("-", " ").replace("'", "")
+                chapters.filter { c ->
+                    c.id.toString() == q || normalizeArabic(c.name).contains(nq) ||
+                        c.transliteration.lowercase().replace("-", " ").replace("'", "").contains(lq)
+                }
+            }
+        }
+        val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(initialFirstVisibleItemIndex = ((surah - 1) / 2 - 1).coerceAtLeast(0) * 2)
         GlassDialog(onDismiss = { showSurah = false }, title = if (ar) "السورة" else "Surah") {
-            LazyColumn(Modifier.heightIn(max = 420.dp), state = listState) {
-                items(chapters, key = { it.id }) { c ->
-                    ChoiceRow(
-                        label = if (ar) "${num(c.id, true)}. ${c.name}" else "${c.id}. ${c.transliteration}",
-                        selected = c.id == surah,
-                        onClick = { surah = c.id; from = 1; to = minOf(c.total_verses, 5); showSurah = false },
-                    )
+            val sky = LocalSky.current
+            QuranSearchField(query, { query = it }, if (ar) "ابحث عن سورة" else "Search a surah")
+            Spacer(Modifier.height(10.dp))
+            if (shown.isEmpty()) {
+                Text(if (ar) "لا توجد نتيجة" else "No match", color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
+            } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), state = gridState,
+                modifier = Modifier.heightIn(max = 380.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(shown.size, key = { shown[it].id }) { idx ->
+                    val c = shown[idx]
+                    val sel = c.id == surah
+                    Row(
+                        Modifier.clip(RoundedCornerShape(14.dp))
+                            .background(sky.ink.copy(alpha = if (sel) 0.22f else 0.08f))
+                            .border(1.dp, sky.ink.copy(alpha = if (sel) 0.45f else 0.10f), RoundedCornerShape(14.dp))
+                            .clickable { surah = c.id; from = 1; to = minOf(c.total_verses, 5); showSurah = false }
+                            .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(num(c.id, ar), color = sky.inkSoft, fontSize = 13.sp, maxLines = 1, softWrap = false, modifier = Modifier.width(30.dp))
+                        Text(if (ar) c.name else c.transliteration, color = sky.ink, fontSize = 15.sp, maxLines = 2, modifier = Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -480,7 +538,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
                             modifier = Modifier.weight(1f),
                         )
                         Spacer(Modifier.width(6.dp))
-                        ListenButton(listeningTo == r.id, ar) { listen(r) }
+                        ListenButton(listeningTo == r.id, listenLoading, ar) { listen(r) }
                     }
                 }
             }
@@ -488,7 +546,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
     }
     if (showExplain) {
         GlassDialog(onDismiss = { showExplain = false }, title = if (ar) "التفسير تحت الآية" else "Explanation under the ayah") {
-            QuranVideoMaker.EXPLAINS.forEach { e ->
+            QuranVideoMaker.EXPLAINS.filter { QuranVideoMaker.explainAvailable(context, it.id) }.forEach { e ->
                 ChoiceRow(label = e.name(ar), selected = e.id == explainId, onClick = { explainId = e.id; showExplain = false })
             }
         }
@@ -497,7 +555,7 @@ fun QuranVideoScreen(lang: String, startSurah: Int?, startAyah: Int?, onBack: ()
 
 /** ▶ / ■ in a soft disc: plays the chosen ayat in a reciter's voice. 44 dp so it is easy to hit. */
 @Composable
-private fun ListenButton(playing: Boolean, ar: Boolean, onClick: () -> Unit) {
+private fun ListenButton(playing: Boolean, loading: Boolean, ar: Boolean, onClick: () -> Unit) {
     val sky = LocalSky.current
     Box(
         Modifier.size(44.dp).clip(CircleShape)
@@ -505,7 +563,9 @@ private fun ListenButton(playing: Boolean, ar: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
+        if (playing && loading) androidx.compose.material3.CircularProgressIndicator(
+            modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF14161F),
+        ) else Icon(
             if (playing) Icons.Default.Stop else Icons.Default.PlayArrow,
             contentDescription = if (playing) (if (ar) "إيقاف" else "Stop") else (if (ar) "استمع" else "Listen"),
             tint = if (playing) Color(0xFF14161F) else sky.ink, modifier = Modifier.size(24.dp),

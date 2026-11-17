@@ -148,7 +148,7 @@ fun PrayerTimesScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .then(
-                                if (isNext) Modifier.border(1.6.dp, sky.ink.copy(alpha = 0.55f), RoundedCornerShape(Radius.row))
+                                if (isNext) Modifier.border(1.dp, sky.ink.copy(alpha = 0.40f), RoundedCornerShape(Radius.row))
                                 else Modifier,
                             ),
                         cornerRadius = Radius.row,
@@ -157,7 +157,7 @@ fun PrayerTimesScreen(
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(start = 22.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                                .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
@@ -195,12 +195,12 @@ fun PrayerTimesScreen(
                                     Text(
                                         text = parts[1],
                                         color = sky.inkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(bottom = 5.dp),
+                                        modifier = Modifier.padding(bottom = 4.dp),
                                         maxLines = 1, softWrap = false,
                                     )
                                 }
                             }
-                            Spacer(Modifier.width(10.dp))
+                            Spacer(Modifier.width(8.dp))
                             Bell(
                                 on = r.notifOn,
                                 label = (if (ar) r.ar else r.en) + if (r.notifOn) (if (ar) " - التنبيه مفعّل" else " - adhan on")
@@ -242,7 +242,7 @@ private fun Box56(on: Boolean, onClick: () -> Unit, content: @Composable () -> U
             .size(Target.key)
             .clip(CircleShape)
             .background(sky.ink.copy(alpha = if (on) 0.14f else 0.06f))
-            .border(1.dp, sky.ink.copy(alpha = if (on) 0.40f else 0.16f), CircleShape)
+            .border(1.dp, sky.ink.copy(alpha = if (on) 0.20f else 0.10f), CircleShape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

@@ -45,8 +45,21 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import io.github.sammynashed.emran.data.assets.MyAdhkar
 import io.github.sammynashed.emran.service.FloatingDhikr
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import io.github.sammynashed.emran.service.FloatingDhikrOverlay
 import io.github.sammynashed.emran.ui.design.ChoiceRow
+import io.github.sammynashed.emran.ui.design.GlassSegmented
+import androidx.compose.foundation.layout.width
 import io.github.sammynashed.emran.ui.design.GlassButton
 import io.github.sammynashed.emran.ui.design.GlassDialog
 import io.github.sammynashed.emran.ui.design.GlassDivider
@@ -120,6 +133,14 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
         FloatingDhikrOverlay.show(context, d)
     }
     val sample = choices.firstOrNull { it.id in picked } ?: choices.firstOrNull()
+    var style by remember { mutableStateOf(FloatingDhikr.style(context)) }
+    var accentI by remember { mutableStateOf(FloatingDhikr.accentIndex(context)) }
+    var sizeI by remember { mutableStateOf(FloatingDhikr.textSizeIndex(context)) }
+    var bottom by remember { mutableStateOf(FloatingDhikr.atBottom(context)) }
+    var islandAlign by remember { mutableStateOf(FloatingDhikr.islandAlign(context)) }
+    var showStyle by remember { mutableStateOf(false) }
+    var showAccent by remember { mutableStateOf(false) }
+    val look = DhikrLook(style, FloatingDhikr.ACCENTS[accentI].argb?.let { androidx.compose.ui.graphics.Color(it) }, FloatingDhikr.TEXT_SCALES[sizeI])
 
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Column(Modifier.fillMaxSize()) {
@@ -137,7 +158,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                 // The real card, looping, so what you set is what you see.
                 BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     val w = with(LocalDensity.current) { (maxWidth - 28.dp).toPx().toInt() }
-                    sample?.let { FloatingDhikrPreview(it, lang, show, w) }
+                    sample?.let { FloatingDhikrPreview(it, lang, show, w, look) }
                 }
                 Spacer(Modifier.height(Space.sm))
 
@@ -161,6 +182,69 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                             title = if (ar) "اسمح بالظهور فوق التطبيقات" else "Allow display over other apps",
                             value = if (ar) "مطلوب" else "Required",
                             onClick = { context.startActivity(FloatingDhikr.overlaySettingsIntent(context)) },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(Space.md))
+                GlassSectionLabel(if (ar) "المظهر" else "LOOK")
+                GlassGroup {
+                    SettingsRow(
+                        icon = Icons.Default.AutoAwesome, minHeight = 50.dp,
+                        title = if (ar) "النمط" else "Style",
+                        value = if (ar) style.ar else style.en, onClick = { showStyle = true },
+                    )
+                    GlassDivider()
+                    SettingsRow(
+                        icon = Icons.Default.Layers, minHeight = 50.dp,
+                        title = if (ar) "اللون" else "Accent",
+                        value = FloatingDhikr.ACCENTS[accentI].let { if (ar) it.ar else it.en }, onClick = { showAccent = true },
+                    )
+                    GlassDivider()
+                    SettingsRow(
+                        icon = Icons.Default.FormatListBulleted, minHeight = 50.dp, title = if (ar) "حجم الخط" else "Text size",
+                        onClick = null,
+                        trailing = {
+                            GlassSegmented(
+                                options = listOf("0" to (if (ar) "صغير" else "Small"), "1" to (if (ar) "متوسط" else "Medium"), "2" to (if (ar) "كبير" else "Large"))
+                                    .let { if (ar) it.reversed() else it },
+                                selectedKey = sizeI.toString(),
+                                onSelect = { sizeI = it.toInt(); FloatingDhikr.setTextSize(context, sizeI) },
+                                modifier = Modifier.width(220.dp),
+                            )
+                        },
+                    )
+                    GlassDivider()
+                    if (style == FloatingDhikr.Style.ISLAND) {
+                        // The pill hangs under the status bar; phones put the camera in different places, so the spot is yours to set.
+                        SettingsRow(
+                            icon = Icons.Default.Schedule, minHeight = 50.dp, title = if (ar) "مكان الكبسولة" else "Pill position",
+                            onClick = null,
+                            trailing = {
+                                GlassSegmented(
+                                    options = listOf(
+                                        "auto" to (if (ar) "تلقائي" else "Auto"), "left" to (if (ar) "يسار" else "Left"),
+                                        "center" to (if (ar) "وسط" else "Center"), "right" to (if (ar) "يمين" else "Right"),
+                                    ).let { if (ar) it.reversed() else it },
+                                    selectedKey = islandAlign,
+                                    onSelect = { islandAlign = it; FloatingDhikr.setIslandAlign(context, it) },
+                                    modifier = Modifier.width(260.dp),
+                                )
+                            },
+                        )
+                    } else {
+                    SettingsRow(
+                            icon = Icons.Default.Schedule, minHeight = 50.dp, title = if (ar) "مكان الظهور" else "Where it appears",
+                            onClick = null,
+                            trailing = {
+                                GlassSegmented(
+                                    options = listOf("top" to (if (ar) "أعلى" else "Top"), "bottom" to (if (ar) "أسفل" else "Bottom"))
+                                        .let { if (ar) it.reversed() else it },
+                                    selectedKey = if (bottom) "bottom" else "top",
+                                    onSelect = { bottom = it == "bottom"; FloatingDhikr.setAtBottom(context, bottom) },
+                                    modifier = Modifier.width(170.dp),
+                                )
+                            },
                         )
                     }
                 }
@@ -226,6 +310,80 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
             onConfirm = { askPermission = false; context.startActivity(FloatingDhikr.overlaySettingsIntent(context)) },
             dismissLabel = if (ar) "ليس الآن" else "Not now",
         ) {}
+    }
+
+    if (showStyle) {
+        GlassDialog(
+            onDismiss = { showStyle = false }, title = if (ar) "نمط البطاقة" else "Card style",
+            subtitle = if (ar) "اضغط على أي بطاقة لتختارها" else "Tap any card to choose it",
+            confirmLabel = if (ar) "تم" else "Done", onConfirm = { showStyle = false },
+        ) {
+            val mockDhikr = sample ?: FloatingDhikr.Dhikr("mock", "سُبْحَانَ اللهِ وَبِحَمْدِهِ", "Glory and praise be to Allah", null, null, "")
+            // One big tile per style: the whole tile is the button, with a radio mark so it plainly reads as a choice.
+            FloatingDhikr.Style.values().forEach { st ->
+                val sel = style == st
+                val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val pressed by press.collectIsPressedAsState()
+                Column(
+                    Modifier.fillMaxWidth()
+                        .graphicsLayer { val sc = if (pressed) 0.97f else 1f; scaleX = sc; scaleY = sc }
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(sky.ink.copy(alpha = if (sel) 0.14f else 0.07f))
+                        .border(if (sel) 2.dp else 1.dp, sky.ink.copy(alpha = if (sel) 0.85f else 0.16f), RoundedCornerShape(20.dp))
+                        .clickable(interactionSource = press, indication = null) { style = st; FloatingDhikr.setStyle(context, st) }
+                        .padding(12.dp),
+                ) {
+                    FloatingDhikrMock(mockDhikr, lang, DhikrLook(st, look.accent, 1f), Modifier.fillMaxWidth().height(118.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(if (ar) st.ar else st.en, color = sky.ink, fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            Text(if (ar) st.descAr else st.descEn, color = sky.inkSoft, fontSize = 12.5.sp, lineHeight = 17.sp)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Box(
+                            Modifier.size(26.dp).clip(CircleShape)
+                                .background(if (sel) sky.ink else androidx.compose.ui.graphics.Color.Transparent)
+                                .border(2.dp, sky.ink.copy(alpha = if (sel) 1f else 0.4f), CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (sel) Text("✓", color = androidx.compose.ui.graphics.Color(0xFF14161F), fontSize = 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAccent) {
+        GlassDialog(onDismiss = { showAccent = false }, title = if (ar) "اللون" else "Accent colour",
+            subtitle = if (ar) "يلوّن الإضاءة وشريط الوقت" else "Tints the glow and the time bar",
+            confirmLabel = if (ar) "تم" else "Done", onConfirm = { showAccent = false }) {
+            FloatingDhikr.ACCENTS.toList().chunked(3).forEachIndexed { rowI, row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    row.forEachIndexed { colI, ac ->
+                        val i = rowI * 3 + colI
+                        val sel = accentI == i
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .border(if (sel) 2.dp else 1.dp, sky.ink.copy(alpha = if (sel) 0.9f else 0.14f), RoundedCornerShape(16.dp))
+                                .clickable { accentI = i; FloatingDhikr.setAccent(context, i) }
+                                .padding(vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            Box(
+                                Modifier.size(34.dp).clip(CircleShape).background(
+                                    ac.argb?.let { androidx.compose.ui.graphics.Color(it).let { c -> androidx.compose.ui.graphics.SolidColor(c) } }
+                                        ?: Brush.horizontalGradient(listOf(io.github.sammynashed.emran.ui.design.EmranIndigo, io.github.sammynashed.emran.ui.design.EmranOrange)),
+                                ).border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f), CircleShape),
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(if (ar) ac.ar else ac.en, color = sky.ink, fontSize = 13.sp)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     if (showEvery) {

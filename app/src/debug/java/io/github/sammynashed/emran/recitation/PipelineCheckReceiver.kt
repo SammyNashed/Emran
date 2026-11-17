@@ -72,9 +72,9 @@ class PipelineCheckReceiver : BroadcastReceiver() {
 
         // ---- unpack from the APK + verify, through the same call Hifz mode makes
         val t0 = System.nanoTime()
-        val unpacked = runCatching { assessor.installBundled() }
+        val unpacked = runCatching { check(assessor.isInstalled) { "Hifz pack not downloaded" } }
         val ms = (System.nanoTime() - t0) / 1_000_000
-        say("2. installBundled ok=${unpacked.isSuccess} in ${ms} ms, isInstalled=${assessor.isInstalled}" +
+        say("2. pack present ok=${unpacked.isSuccess} in ${ms} ms, isInstalled=${assessor.isInstalled}" +
             (unpacked.exceptionOrNull()?.let { " error=${it.message}" } ?: ""))
         val installed = assessor.isInstalled
         if (!installed) {

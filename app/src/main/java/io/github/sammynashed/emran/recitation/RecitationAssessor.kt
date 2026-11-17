@@ -7,57 +7,38 @@ import ai.ratl.core.Engine
 import ai.ratl.core.Session
 import ai.ratl.core.WordStatus
 import android.content.Context
+import io.github.sammynashed.emran.data.packs.Packs
 import java.io.File
 
 /**
  * Emran's integration of RATL, the on-device Quran recitation assessment engine.
  *
- * ## The model ships inside the app
+ * ## The model is an optional download (the "hifz" pack)
  *
- * The ~31 MB model is bundled in the APK (assets/ratl/model/). It used to be an optional download from
- * GitHub, but GitHub's download servers are unreachable from Syria without a VPN, so for most users the
- * Hifz mode could never start. On the first Hifz session the model is copied out of the APK (the engine
- * opens it by path) and its SHA-256 is checked before it is used. Recitation audio never leaves the phone.
+ * The ~31 MB model and (in the Telegram build) the onnxruntime native library are not in the APK: Emran
+ * downloads them once, when someone first opens Hifz mode ([Packs]), and keeps them in the app's private
+ * storage, where updates never touch them. Hosted on Cloudflare because GitHub's download servers are
+ * unreachable from Syria. Recitation audio never leaves the phone.
  */
 class RecitationAssessor(private val context: Context) {
 
     private var engine: Engine? = null
 
-    private val modelDir: File get() = File(context.filesDir, "ratl-model").apply { mkdirs() }
-    private val modelFile: File get() = File(modelDir, MODEL_NAME)
+    private val modelDir: File get() = Packs.hifzModelDir(context).apply { mkdirs() }
     private val vocabFile: File get() = File(modelDir, "vocab.json")
 
-    /** True once the bundled model has been copied out and verified. */
+    /** True once the Hifz pack (model, and the native library where it is not in the APK) is on the phone. */
     val isInstalled: Boolean
-        get() = modelFile.isFile && modelFile.length() > 0 && vocabFile.isFile
+        get() = Packs.isInstalled(context, "hifz")
 
     val isLoaded: Boolean get() = engine != null
 
-    /**
-     * Copy the bundled model out of the APK, once, verifying its hash before it is accepted: RATL identifies a
-     * model by its SHA-256, so a truncated copy (a full disk, a killed app) must be refused, not half-used.
-     */
+    /** The small vocabulary file rides inside the APK; the engine wants it next to the model. */
     @Synchronized
-    fun installBundled() {
-        if (isInstalled) return
+    private fun prepareVocab() {
+        if (vocabFile.isFile && vocabFile.length() > 0) return
         modelDir.mkdirs()
-        val tmp = File(modelDir, "$MODEL_NAME.part")
-        context.assets.open(BUNDLED_MODEL).use { input ->
-            tmp.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
-        }
-        if (RatlAndroid.sha256(tmp) != MODEL_SHA256) {
-            tmp.delete()
-            error("The recitation model could not be prepared. Please free some storage and try again.")
-        }
-        if (!tmp.renameTo(modelFile)) {
-            tmp.delete()
-            error("The recitation model could not be saved.")
-        }
-        context.assets.open("ratl/vocab.json").use { input ->
-            vocabFile.outputStream().use { out -> input.copyTo(out) }
-        }
-        // A half-finished download from the old in-app downloader would otherwise sit there forever (up to 31 MB).
-        runCatching { File(context.getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS), "ratl-model.part").delete() }
+        context.assets.open("ratl/vocab.json").use { input -> vocabFile.outputStream().use { out -> input.copyTo(out) } }
     }
 
     /**
@@ -76,7 +57,8 @@ class RecitationAssessor(private val context: Context) {
     /** Load the engine. Call off the main thread - it reads ~31 MB. */
     fun load(): Engine {
         engine?.let { return it }
-        installBundled()
+        check(isInstalled && Packs.prepareNative(context)) { "The Hifz check is not downloaded yet." }
+        prepareVocab()
         // RATL defaults to ONE thread because its G5 benchmark is specified
         // single-threaded (SPEC 7.2) - a rule about what figure may be
         // reported, not a limit of the engine. On a phone one thread decodes

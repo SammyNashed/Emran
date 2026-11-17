@@ -197,3 +197,11 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
 }
+
+// The Telegram ("full") build does not carry onnxruntime's native libraries (17 MB of an 81 MB APK): the Hifz pack
+// downloads them (data/packs/Packs.kt). The F-Droid build keeps them inside: F-Droid does not allow fetching code.
+androidComponents {
+  onVariants(selector().withFlavor("store" to "full")) { variant ->
+    variant.packaging.jniLibs.excludes.add("**/libonnxruntime*.so")
+  }
+}

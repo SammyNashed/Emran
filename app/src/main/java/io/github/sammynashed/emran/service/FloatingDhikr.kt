@@ -74,8 +74,21 @@ object FloatingDhikr {
     fun quietOn(c: Context) = prefs(c).getBoolean("float_dhikr_quiet_on", true)
     fun quietStart(c: Context) = prefs(c).getInt("float_dhikr_quiet_start", 23 * 60)
     fun quietEnd(c: Context) = prefs(c).getInt("float_dhikr_quiet_end", 7 * 60)
-    /** Only what the person picked; nothing is chosen for them. */
-    fun selectedIds(c: Context): Set<String> = prefs(c).getStringSet("float_dhikr_ids", null)?.toSet() ?: emptySet()
+    /**
+     * A ready daily set, so the card works the moment it is switched on; the person removes from it or
+     * adds to it in the picker (asked for by a friend, 2026-11). Short, any-time adhkar only: the card
+     * shows for a few seconds, and morning/evening/sleep adhkar belong to their own hours.
+     */
+    val DEFAULT_IDS = setOf(
+        "post-tasbih", "post-tahmid", "post-takbir",          // سبحان الله · الحمد لله · الله أكبر
+        "subhanallah-wa-bihamdih-100", "astaghfirullah-100", "tahlil-100",
+        "hisn-35-124",                                         // لا إله إلا أنت سبحانك إني كنت من الظالمين
+        "hisn-23-53",                                          // الصلاة الإبراهيمية
+        "raditu-billahi", "post-ainni-ala-dhikrik",
+    )
+
+    /** What the person picked; until they save their own choice, the [DEFAULT_IDS] set. */
+    fun selectedIds(c: Context): Set<String> = prefs(c).getStringSet("float_dhikr_ids", null)?.toSet() ?: DEFAULT_IDS
 
     fun setOn(c: Context, on: Boolean) { prefs(c).edit().putBoolean("float_dhikr_on", on).apply(); schedule(c) }
     fun setEvery(c: Context, m: Int) { prefs(c).edit().putInt("float_dhikr_every", m).apply(); schedule(c) }
@@ -86,12 +99,38 @@ object FloatingDhikr {
     }
     fun setSelected(c: Context, ids: Set<String>) { prefs(c).edit().putStringSet("float_dhikr_ids", ids).apply() }
 
-    /** Where the user last left the card (screen px of its top-left), or null for the default spot. */
-    fun savedPosition(c: Context): Pair<Int, Int>? {
-        val p = prefs(c); if (!p.contains("float_dhikr_x")) return null
-        return p.getInt("float_dhikr_x", 0) to p.getInt("float_dhikr_y", 0)
+    // ── how the card looks ───────────────────────────────────────────
+    /** The card's look. Each has its own entrance: Classic glides down, Island grows out of a pill, Mushaf unfolds, Minimal fades. */
+    enum class Style(val id: String, val ar: String, val en: String, val descAr: String, val descEn: String) {
+        CLASSIC("classic", "كلاسيكي", "Classic", "بطاقة داكنة بأعمدة عِمران، تنزل من الأعلى", "Dark tile with Emran's pillars, glides down from the top"),
+        ISLAND("island", "جزيرة", "Island", "كبسولة سوداء تنمو وتتّسع ثم تنكمش", "A black pill that grows open, then shrinks away"),
+        MUSHAF("mushaf", "مصحف", "Mushaf", "ورقة بلون الورق القديم وحبر داكن", "Warm paper and dark ink, like a Mushaf page"),
+        MINIMAL("minimal", "بسيط", "Minimal", "النص فقط، يظهر ويخفت بهدوء", "Just the text, fading in and out");
     }
-    fun savePosition(c: Context, x: Int, y: Int) { prefs(c).edit().putInt("float_dhikr_x", x).putInt("float_dhikr_y", y).apply() }
+
+    /** Accent colours; null (first) keeps each style's own colours (indigo to orange, gold for Mushaf). */
+    class Accent(val id: String, val ar: String, val en: String, val argb: Long?)
+    val ACCENTS = listOf(
+        Accent("emran", "عِمران", "Emran", null),
+        Accent("emerald", "زمردي", "Emerald", 0xFF2BB673),
+        Accent("gold", "ذهبي", "Gold", 0xFFD9A441),
+        Accent("rose", "وردي", "Rose", 0xFFE0607E),
+        Accent("sky", "سماوي", "Sky", 0xFF4DA3FF),
+        Accent("white", "أبيض", "White", 0xFFF2F2F2),
+    )
+    val TEXT_SCALES = listOf(0.9f, 1f, 1.15f)
+
+    fun style(c: Context): Style = Style.values().firstOrNull { it.id == prefs(c).getString("float_dhikr_style", null) } ?: Style.CLASSIC
+    fun setStyle(c: Context, s: Style) { prefs(c).edit().putString("float_dhikr_style", s.id).apply() }
+    fun accentIndex(c: Context) = ACCENTS.indexOfFirst { it.id == prefs(c).getString("float_dhikr_accent", null) }.coerceAtLeast(0)
+    fun setAccent(c: Context, i: Int) { prefs(c).edit().putString("float_dhikr_accent", ACCENTS[i].id).apply() }
+    fun textSizeIndex(c: Context) = prefs(c).getInt("float_dhikr_size", 1).coerceIn(0, TEXT_SCALES.lastIndex)
+    fun setTextSize(c: Context, i: Int) { prefs(c).edit().putInt("float_dhikr_size", i).apply() }
+    /** Where the Island pill hangs: "auto" (under the camera cutout), "left", "center" or "right". */
+    fun islandAlign(c: Context): String = prefs(c).getString("float_dhikr_island_align", "auto")?.takeIf { it in listOf("auto", "left", "center", "right") } ?: "auto"
+    fun setIslandAlign(c: Context, v: String) { prefs(c).edit().putString("float_dhikr_island_align", v).apply() }
+    fun atBottom(c: Context) = prefs(c).getBoolean("float_dhikr_bottom", false)
+    fun setAtBottom(c: Context, b: Boolean) { prefs(c).edit().putBoolean("float_dhikr_bottom", b).apply() }
 
     fun canDraw(c: Context) = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(c)
 

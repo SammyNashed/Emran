@@ -33,6 +33,7 @@ import androidx.compose.material.icons.outlined.CalendarToday
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.WbTwilight
 import androidx.compose.material.icons.outlined.NightsStay
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.outlined.Replay
@@ -95,7 +96,7 @@ private fun BarDisc(label: String, onClick: () -> Unit, modifier: Modifier = Mod
     val haptic = LocalHapticFeedback.current
     Box(
         modifier
-            .size(46.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(sky.ink.copy(alpha = 0.10f))
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
@@ -115,7 +116,7 @@ fun CalendarButton(day: Int, label: String, onClick: () -> Unit, modifier: Modif
         Icon(Icons.Outlined.CalendarToday, null, tint = sky.ink, modifier = Modifier.size(28.dp))
         Text(
             day.toString(), color = sky.ink, fontSize = cappedSp(11.5f), lineHeight = cappedSp(13f), fontWeight = FontWeight.Bold, fontFamily = InterFontFamily,
-            bypassNumerals = true, maxLines = 1, modifier = Modifier.padding(top = 5.dp),
+            bypassNumerals = true, maxLines = 1, modifier = Modifier.padding(top = 4.dp),
         )
     }
 }
@@ -133,7 +134,7 @@ fun LocationChip(name: String, following: Boolean, onClick: () -> Unit, modifier
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .defaultMinSize(minHeight = 46.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .padding(start = 12.dp, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -297,13 +298,13 @@ fun NextPrayerHero(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onReset()
                     }
-                    .padding(horizontal = 16.dp, vertical = 9.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
                     .quietStars(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(Icons.Outlined.Replay, null, tint = sky.ink, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(if (ar) "العودة للصلاة القادمة" else "Back to the next prayer", color = sky.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(if (ar) "العودة للصلاة القادمة" else "Back to the next prayer", color = sky.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             }
           }
         }
@@ -319,10 +320,10 @@ private fun HeroPill(label: String, at: LocalDateTime, use24: Boolean, ar: Boole
         Modifier
             .clip(RoundedCornerShape(50))
             .background(sky.ink.copy(alpha = if (strong) 0.16f else 0.09f))
-            .padding(horizontal = if (strong) 16.dp else 14.dp, vertical = 8.dp),
+            .padding(horizontal = if (strong) 16.dp else 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, color = if (strong) sky.ink else sky.inkSoft, fontSize = size, fontWeight = if (strong) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false)
+        Text(label, color = if (strong) sky.ink else sky.inkSoft, fontSize = size, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
         Spacer(Modifier.width(8.dp))
         Text(
             TimeFormat.clock(at.toLocalTime(), use24), color = sky.ink, fontSize = size, fontFamily = InterFontFamily,
@@ -391,18 +392,18 @@ fun PrayerRail(
             },
         cornerRadius = Radius.row,
     ) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 DayArrow(back = true, label = if (ar) "اليوم السابق" else "Previous day") { onStep(-1) }
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(14.dp))
+                    Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(16.dp))
                         .clickable(enabled = !isToday, interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onToday()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(dayLabel, color = if (isToday) sky.inkSoft else sky.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(dayLabel, color = if (isToday) sky.inkSoft else sky.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                 }
                 DayArrow(back = false, label = if (ar) "اليوم التالي" else "Next day") { onStep(1) }
             }
@@ -442,17 +443,17 @@ fun PrayerRail(
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onSelect(key)
                             }
-                            .padding(vertical = 7.dp),
+                            .padding(vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
                             PrayerNames.name(key, ar, at.toLocalDate()), color = ink, fontSize = cappedSp(14f),
-                            fontWeight = if (isNext || picked) FontWeight.Bold else FontWeight.Medium, maxLines = 1, softWrap = false,
+                            fontWeight = if (isNext || picked) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, softWrap = false,
                         )
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             TimeFormat.clock(at.toLocalTime(), use24), color = ink, fontSize = cappedSp(17f), fontFamily = InterFontFamily,
-                            fontWeight = if (isNext || picked) FontWeight.SemiBold else FontWeight.Normal, style = TNUM,
+                            fontWeight = if (isNext || picked) FontWeight.Medium else FontWeight.Normal, style = TNUM,
                             bypassNumerals = true, maxLines = 1, softWrap = false, textAlign = TextAlign.Center,
                         )
                     }
@@ -508,12 +509,12 @@ fun DoorsCard(
     }
     val doors = listOf(
         Door(ImageVector.vectorResource(io.github.sammynashed.emran.R.drawable.ic_misbaha), "التسبيح", "Tasbeeh", false, onTasbeeh),
-        Door(Icons.AutoMirrored.Outlined.MenuBook, "الأذكار", "Adhkar", adhkarNow != null) { if (adhkarNow != null) onAdhkarNow(adhkarNow) else onAdhkar() },
+        Door(Icons.Outlined.WbTwilight, "الأذكار", "Adhkar", adhkarNow != null) { if (adhkarNow != null) onAdhkarNow(adhkarNow) else onAdhkar() },
         Door(Icons.Outlined.Explore, "القبلة", "Qibla", false, onQibla),
         Door(Icons.Outlined.AutoStories, "الأحاديث", "Hadith", false, onHadith),
     )
     GlassPanel(modifier.fillMaxWidth().glassEntrance(3), cornerRadius = Radius.row) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
             doors.forEach { d -> DoorCell(d, ar, Modifier.weight(1f)) }
         }
     }
@@ -525,7 +526,7 @@ private fun DoorCell(d: Door, ar: Boolean, modifier: Modifier) {
     val haptic = LocalHapticFeedback.current
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.92f else 1f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "door")
+    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, androidx.compose.animation.core.tween(140, easing = androidx.compose.animation.core.CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "door")
     val label = if (ar) d.ar else d.en
     Column(
         modifier
@@ -544,12 +545,12 @@ private fun DoorCell(d: Door, ar: Boolean, modifier: Modifier) {
             if (d.dot) {
                 // "Its time is now": a small bright dot on the corner of the disc.
                 Box(
-                    Modifier.align(Alignment.TopEnd).padding(5.dp).size(11.dp)
+                    Modifier.align(Alignment.TopEnd).padding(4.dp).size(12.dp)
                         .background(sky.orb, CircleShape).border(1.5.dp, sky.ink.copy(alpha = 0.55f), CircleShape),
                 )
             }
         }
-        Spacer(Modifier.height(5.dp))
+        Spacer(Modifier.height(4.dp))
         Text(label, color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }

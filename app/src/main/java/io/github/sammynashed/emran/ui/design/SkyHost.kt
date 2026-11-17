@@ -153,12 +153,18 @@ fun SkyHost(
     }
 
     val debugMinute = SkyDebug.minuteOfDay
-    val sky = remember(tick / 20_000, pTimes, debugMinute) {
+    val target = remember(tick / 20_000, pTimes, debugMinute) {
         val zoneNow = LocalDateTime.now(pTimes.zone)
         val day = LocalDate.now(pTimes.zone)
         val now = SkyDebug.timeOfDay()?.let { LocalDateTime.of(day, it) } ?: zoneNow
         SkyEngine.compute(now, viewModel.prayerTimesOn(day), viewModel.prayerTimesOn(day.plusDays(1)))
     }
+    // The ink flips between white and navy once in a while (see SkyEngine); fade it so text,
+    // glass and dialogs change together over a moment instead of snapping.
+    val inkFade by androidx.compose.animation.core.animateFloatAsState(
+        target.darkInk, androidx.compose.animation.core.tween(900), label = "ink",
+    )
+    val sky = if (inkFade == target.darkInk) target else target.copy(darkInk = inkFade)
 
     // Status-bar and gesture-bar icons must stay readable on a bright sky.
     val view = LocalView.current

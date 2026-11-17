@@ -93,6 +93,7 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
     // Everything lives in SharedPreferences (the alarm receiver reads it there); these only mirror it for the UI.
     val vibrateOnly = remember { PRAYERS.filter { AdhanPolicy.mode(context, it) == AdhanPolicy.Mode.VIBRATE }.toMutableStateList() }
     var loudness by remember { mutableFloatStateOf(AdhanPolicy.loudness(context).toFloat()) }
+    var fixedLevel by remember { mutableStateOf(AdhanPolicy.fixedLevel(context)) }
     var wakeLoudness by remember { mutableFloatStateOf(AdhanPolicy.wakeLoudness(context).toFloat()) }
     var wake by remember { mutableStateOf(AdhanPolicy.wakeForFajr(context)) }
     var quiet by remember { mutableStateOf(AdhanPolicy.quietWindows(context).firstOrNull()) }
@@ -186,8 +187,8 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
                     SettingsRow(
                         icon = Icons.AutoMirrored.Filled.VolumeUp,
                         minHeight = 50.dp,
-                        title = if (ar) "حدّ الصوت" else "Loudness cap",
-                        value = "${loudness.toInt()}%",
+                        title = if (ar) "مستوى الصوت" else "Adhan volume",
+                        value = if (fixedLevel) (if (ar) "ثابت ${loudness.toInt()}%" else "Fixed ${loudness.toInt()}%") else (if (ar) "حدّ ${loudness.toInt()}%" else "Cap ${loudness.toInt()}%"),
                         onClick = { showLoudness = true },
                     )
                 }
@@ -345,12 +346,25 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
     if (showLoudness) {
         GlassDialog(
             onDismiss = { showLoudness = false },
-            title = if (ar) "حدّ الصوت" else "Loudness cap",
-            subtitle = if (ar) "يتبع الأذان صوت الإشعارات في هاتفك، ويبدأ هادئًا، ولا يتجاوز هذا الحد."
-            else "The adhan follows your phone's notification volume, fades in gently, and never goes past this cap.",
+            title = if (ar) "مستوى صوت الأذان" else "Adhan volume",
+            subtitle = if (fixedLevel)
+                (if (ar) "يُرفع الأذان إلى هذه النسبة من أقصى صوت في هاتفك مهما كان صوتك، فيُسمع دائمًا. الصامت وعدم الإزعاج يبقيان محترمَين."
+                else "The adhan plays at this share of your phone's MAXIMUM volume, whatever your volume is set to, so it is always heard. Silent and Do Not Disturb are still respected.")
+            else (if (ar) "يتبع الأذان صوت الإشعارات في هاتفك، ويبدأ هادئًا، ولا يتجاوز هذا الحد."
+                else "The adhan follows your phone's notification volume, fades in gently, and never goes past this cap."),
             confirmLabel = if (ar) "تم" else "Done",
             onConfirm = { showLoudness = false },
         ) {
+            ChoiceRow(
+                label = if (ar) "يتبع صوت هاتفي" else "Follow my phone's volume", selected = !fixedLevel,
+                sublabel = if (ar) "الحد الأقصى فقط" else "The slider is only a cap",
+                onClick = { fixedLevel = false; AdhanPolicy.setFixedLevel(context, false) },
+            )
+            ChoiceRow(
+                label = if (ar) "مستوى ثابت (يُسمع دائمًا)" else "Fixed level (always heard)", selected = fixedLevel,
+                sublabel = if (ar) "نسبة ثابتة من أقصى صوت" else "A fixed share of the maximum",
+                onClick = { fixedLevel = true; AdhanPolicy.setFixedLevel(context, true) },
+            )
             CapSlider(loudness, { loudness = it }, { AdhanPolicy.setLoudness(context, loudness.toInt()) }, 20f)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 GlassButton(if (ar) "جرّب" else "Test", { AdhanPolicy.setLoudness(context, loudness.toInt()); fire("Maghrib") }, filled = true, modifier = Modifier.weight(1f))

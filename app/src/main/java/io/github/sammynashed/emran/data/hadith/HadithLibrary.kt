@@ -73,7 +73,7 @@ object HadithLibrary {
                     id = o.getString("id"),
                     titleEn = o.getString("titleEn"),
                     titleAr = o.getString("titleAr"),
-                    bundled = o.getBoolean("bundled"),
+                    bundled = false, // every book is an optional download now (see Packs), whatever the manifest says
                     chapters = o.getInt("chapters"),
                     hadiths = o.getInt("hadiths"),
                     bytes = o.getLong("bytes"),
@@ -81,9 +81,6 @@ object HadithLibrary {
                 )
             }
             books = list
-            // Every book ships in the APK now (GitHub downloads fail in Syria without a VPN), so a copy someone
-            // downloaded earlier is a duplicate: free the space.
-            list.filter { it.bundled }.forEach { runCatching { packFile(context, it.id).delete() } }
             return list
         }
     }

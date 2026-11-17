@@ -34,7 +34,13 @@ import io.github.sammynashed.emran.data.audio.AudioStore
 import io.github.sammynashed.emran.data.audio.Reciter
 import io.github.sammynashed.emran.data.repository.QuranRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -136,26 +142,21 @@ object QuranVideoMaker {
     /** Every file the video needs, in order; downloads what is missing. [onProgress] gets (done, total). */
     suspend fun prepareAudio(context: Context, spec: Spec, onProgress: (Int, Int) -> Unit): List<File> = withContext(Dispatchers.IO) {
         val plan = audioPlan(context, spec)
-        var done = 0
-        plan.map { (url, file) ->
-            if (!file.exists()) fetch(url, file)
-            done++
-            withContext(Dispatchers.Main) { onProgress(done, plan.size) }
-            file
-        }
-    }
-
-    private fun fetch(from: String, to: File) {
-        to.parentFile?.mkdirs()
-        val tmp = File(to.path + ".tmp")
-        val c = URL(from).openConnection() as HttpURLConnection
-        c.connectTimeout = 20_000; c.readTimeout = 30_000
-        try {
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $from")
-            c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
-            if (tmp.length() < 1_000 || !tmp.renameTo(to)) throw IOException("bad file $from")
-        } finally {
-            c.disconnect(); tmp.delete()
+        val done = AtomicInteger(0)
+        // A few at a time (like the reciter downloads), with AudioStore's retries: one by one, a
+        // long passage on a slow line looked stuck.
+        val gate = Semaphore(4)
+        coroutineScope {
+            plan.map { (url, file) ->
+                async {
+                    gate.withPermit {
+                        if (!file.exists()) AudioStore.fetch(url, file)
+                        val n = done.incrementAndGet()
+                        withContext(Dispatchers.Main) { onProgress(n, plan.size) }
+                    }
+                    file
+                }
+            }.awaitAll()
         }
     }
 
@@ -178,15 +179,28 @@ object QuranVideoMaker {
 
     // ------------------------------------------------------------------ text
 
-    /** The text and explanation of each ayah, timed from the audio files ([files] in [prepareAudio] order). */
-    suspend fun segments(context: Context, spec: Spec, files: List<File>): List<VideoCard.Segment> = withContext(Dispatchers.IO) {
+    /**
+     * The ayah files joined into one seamless track (see [RecitationJoiner]), or null when that fails on
+     * this phone; the video is then made from the separate files, as before.
+     */
+    suspend fun joinAudio(context: Context, files: List<File>): RecitationJoiner.Joined? = withContext(Dispatchers.IO) {
+        runCatching { RecitationJoiner.join(files, File(context.cacheDir, "video_audio/joined.wav")) }
+            .onFailure { android.util.Log.w("QuranVideo", "joining the recitation failed; using separate files", it) }
+            .getOrNull()
+    }
+
+    /**
+     * The text and explanation of each ayah, timed from the audio files ([files] in [prepareAudio] order),
+     * or from [durationsUs] when the recitation was joined (its trimmed lengths).
+     */
+    suspend fun segments(context: Context, spec: Spec, files: List<File>, durationsUs: List<Long>? = null): List<VideoCard.Segment> = withContext(Dispatchers.IO) {
         val repo = QuranRepository(context.applicationContext)
         val verses = repo.getSurahVerses(spec.surah).verses
         val basmala = if (spec.withBasmala) repo.getSurahVerses(1).verses.firstOrNull()?.text.orEmpty() else ""
         val ayat = (if (spec.withBasmala) listOf(0) else emptyList()) + (spec.from..spec.to).toList()
         var t = 0L
         ayat.mapIndexed { i, a ->
-            val d = durationUs(files[i])
+            val d = durationsUs?.getOrNull(i) ?: durationUs(files[i])
             val seg = VideoCard.Segment(
                 startUs = t, endUs = t + d, ayah = a,
                 text = if (a == 0) basmala else verses.getOrNull(a - 1)?.text.orEmpty(),
@@ -208,7 +222,11 @@ object QuranVideoMaker {
         EXPLAINS.firstOrNull { it.id == id && id != EXPLAIN_OFF }?.let { if (ar) it.labelAr else it.labelEn }
 
     /** The explanation a new user starts with: the English translation for English, Al-Muyassar for Arabic. */
-    fun defaultExplain(lang: String) = if (lang == "ar") "muyassar" else EXPLAIN_SAHEEH
+    fun defaultExplain(lang: String) = if (lang == "ar") TafsirLibrary.MUKHTASAR_AR else EXPLAIN_SAHEEH
+
+    /** Muyassar and Jalalayn are optional downloads; everything else is built in. */
+    fun explainAvailable(context: Context, id: String): Boolean =
+        id != "muyassar" && id != "jalalayn-ar" || TafsirLibrary.editions(context).any { it.id == id }
 
     // ------------------------------------------------------------------ render
 
@@ -290,10 +308,10 @@ object QuranVideoMaker {
         val video = (0 until copies).map { i ->
             val left = total - i * clipUs
             val item = if (left < clipUs) {
-                MediaItem.Builder().setUri(spec.clip.uri)
+                MediaItem.Builder().setUri(spec.clip.uri(context))
                     .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionMs(left / 1000).build())
                     .build()
-            } else MediaItem.fromUri(spec.clip.uri)
+            } else MediaItem.fromUri(spec.clip.uri(context))
             EditedMediaItem.Builder(item).setRemoveAudio(true).build()
         }
         val audio = files.map { EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(it))).setRemoveVideo(true).build() }
@@ -393,4 +411,19 @@ object QuranVideoMaker {
                 else -> ayahUrl(reciter, surah, a)
             }
         }
+
+    /**
+     * What the «القارئ» preview plays: the same joined, trimmed recitation the video gets (see
+     * [RecitationJoiner]), so what he hears there is what he'll get. Missing ayat are downloaded into the
+     * video cache first. Null when a download or the join fails.
+     */
+    suspend fun previewAudio(context: Context, reciter: Reciter, surah: Int, from: Int, to: Int): File? = withContext(Dispatchers.IO) {
+        runCatching {
+            val files = (from..to).map { a ->
+                val own = AudioStore.ayahFile(context, reciter.id, surah, a)
+                if (own.exists()) own else cacheFile(context, reciter, surah, a).also { if (!it.exists()) AudioStore.fetch(ayahUrl(reciter, surah, a), it) }
+            }
+            RecitationJoiner.join(files, File(context.cacheDir, "video_audio/preview.wav")).file
+        }.onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }.getOrNull()
+    }
 }

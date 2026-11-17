@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
@@ -62,8 +63,21 @@ import io.github.sammynashed.emran.data.audio.AudioStore
 import io.github.sammynashed.emran.data.audio.Reciters
 import io.github.sammynashed.emran.data.hadith.Bookmark
 import io.github.sammynashed.emran.data.hadith.HadithBookmarks
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.ui.graphics.Color
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.Radius
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.localization.Text
 import io.github.sammynashed.emran.ui.viewmodel.QuranViewModel
@@ -110,6 +124,7 @@ fun QuranHomePage(
     onOpenSaved: () -> Unit = {},
     onOpenReciters: () -> Unit = {},
     onMakeVideo: () -> Unit = {},
+    onOpenGroupKhatmah: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ar = lang == "ar"
@@ -117,7 +132,8 @@ fun QuranHomePage(
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     var query by rememberSaveable { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf(0) } // 0 = surahs, 1 = ajzāʾ
+    var browse by rememberSaveable { mutableStateOf<Int?>(null) } // null = the page itself, 0 = all surahs, 1 = all ajzāʾ
+    androidx.activity.compose.BackHandler(enabled = browse != null) { browse = null }
 
     val bookmarks by HadithBookmarks.all.collectAsState()
     LaunchedEffect(Unit) { HadithBookmarks.ensureLoaded(context) }
@@ -147,228 +163,357 @@ fun QuranHomePage(
     fun open(ch: QuranChapter, ayah: Int?) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpen(ch, ayah) }
     fun chapter(id: Int) = chapters.firstOrNull { it.id == id }
 
-    LazyColumn(
-        modifier.fillMaxSize().padding(horizontal = Space.screen),
-        contentPadding = PaddingValues(top = Space.xl, bottom = 124.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        item {
-            Text(if (ar) "القرآن الكريم" else "Qur'an", color = sky.ink, fontSize = 34.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(Space.md))
-            // Search the words of the Qur'an, or go straight to 2:255.
-            GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 28.dp, tint = 0.9f, lens = false) {
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.Search, null, tint = sky.inkSoft, modifier = Modifier.size(22.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) Text(if (ar) "ابحث في الآيات، أو اكتب 2:255" else "Search the ayat, or type 2:255", color = sky.inkSoft, fontSize = 16.sp)
-                        BasicTextField(
-                            value = query, onValueChange = { query = it }, singleLine = true,
-                            textStyle = TextStyle(color = sky.ink, fontSize = 17.sp), cursorBrush = SolidColor(sky.ink),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (query.isNotEmpty()) {
-                        Icon(
-                            Icons.Filled.Close, if (ar) "مسح" else "Clear", tint = sky.inkSoft,
-                            modifier = Modifier.size(22.dp).clickable { query = "" },
-                        )
-                    }
-                }
+    val tabNow = browse
+    if (tabNow != null) {
+        // The full list lives one tap away, so the page itself never has to scroll. Search, then a draggable scrollbar.
+        var bq by rememberSaveable(tabNow) { mutableStateOf("") }
+        val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+        LaunchedEffect(bq, tabNow) { gridState.scrollToItem(0) }
+        val nq = normalizeArabic(bq.trim()).lowercase()
+        val surahs = remember(nq, chapters) {
+            if (nq.isEmpty()) chapters else chapters.filter {
+                it.id.toString() == nq || normalizeArabic(it.name).contains(nq) || it.transliteration.lowercase().replace("-", " ").contains(nq.replace("-", " "))
             }
         }
+        val juz = remember(nq, chapters) {
+            (1..JUZ_START.size).filter { i ->
+                if (nq.isEmpty()) return@filter true
+                val ch = chapter(JUZ_START[i - 1].first)
+                i.toString() == nq || normalizeArabic("الجزء $i").contains(nq) || "juz $i".contains(nq) ||
+                    (ch != null && (normalizeArabic(ch.name).contains(nq) || ch.transliteration.lowercase().contains(nq)))
+            }
+        }
+        Column(modifier.fillMaxSize().padding(horizontal = Space.screen)) {
+            io.github.sammynashed.emran.ui.design.ScreenHeader(
+                title = if (tabNow == 0) (if (ar) "السور" else "Surahs") else (if (ar) "الأجزاء" else "Ajzāʾ"),
+                onBack = { browse = null },
+            )
+            QuranSearchField(
+                bq, { bq = it },
+                if (tabNow == 0) (if (ar) "ابحث عن سورة" else "Search surahs") else (if (ar) "ابحث عن جزء" else "Search ajzāʾ"),
+            )
+            Spacer(Modifier.height(Space.md))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize(), state = gridState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(end = 20.dp, bottom = 124.dp),
+                ) {
+                    if (tabNow == 0) {
+                        if (surahs.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { EmptyNote(if (ar) "لا توجد سورة بهذا الاسم" else "No surah matches") }
+                        items(surahs, key = { "s${it.id}" }) { ch ->
+                            IndexCell(
+                                num = ch.id, onClick = { open(ch, null) },
+                                title = {
+                                    Text(
+                                        if (ar) ch.name else ch.transliteration,
+                                        color = sky.ink, fontSize = if (ar) 22.sp else 16.sp, lineHeight = if (ar) 28.sp else 22.sp, maxLines = 1, softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        fontFamily = if (ar) SurahNameFontFamily else null,
+                                        style = TextStyle(lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center, androidx.compose.ui.text.style.LineHeightStyle.Trim.Both)),
+                                    )
+                                },
+                                line = {
+                                    Text(surahMetaLabel(ch.type, ch.total_verses, lang), color = sky.inkSoft, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                },
+                            )
+                        }
+                    } else {
+                        if (juz.isEmpty()) item(span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { EmptyNote(if (ar) "لا يوجد جزء بهذا الرقم" else "No juzʾ matches") }
+                        items(juz, key = { "j$it" }) { n ->
+                            val (s0, a0) = JUZ_START[n - 1]
+                            val ch = chapter(s0)
+                            IndexCell(
+                                num = null, onClick = { if (ch != null) open(ch, if (a0 > 1) a0 else null) },
+                                title = { Text(if (ar) "الجزء $n" else "Juzʾ $n", color = sky.ink, fontSize = 18.sp, lineHeight = 26.sp, maxLines = 1, softWrap = false) },
+                                line = {
+                                    Text(
+                                        if (ar) "${ch?.name ?: s0} · $a0" else "${ch?.transliteration ?: s0} $s0:$a0",
+                                        color = sky.inkSoft, fontSize = 12.sp, lineHeight = 18.sp, maxLines = 1, softWrap = false,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+                QuranScrollbar(gridState, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(bottom = 124.dp))
+            }
+        }
+    } else Column(modifier.fillMaxSize().padding(horizontal = Space.screen).padding(top = Space.xl)) {
+        Text(if (ar) "القرآن الكريم" else "Qur'an", color = sky.ink, fontSize = 32.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(Space.md))
+        // Search the words of the Qur'an, or go straight to 2:255.
+        QuranSearchField(query, { query = it }, if (ar) "ابحث في الآيات، أو اكتب 2:255" else "Search the ayat, or type 2:255")
+        Spacer(Modifier.height(Space.lg))
 
         if (query.isNotBlank()) {
-            if (hits.isEmpty()) item {
-                Text(
-                    if (ar) "لا توجد آية بهذه الكلمات." else "No ayah has these words. Try typing them in Arabic.",
-                    color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                )
-            }
-            items(hits, key = { "hit-${it.surah}:${it.ayah}" }) { hit ->
-                val ch = chapter(hit.surah) ?: return@items
-                GlassPanel(Modifier.fillMaxWidth().clickable { open(ch, hit.ayah) }, cornerRadius = 24.dp, tint = 0.8f, lens = false) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
-                        Text(hit.text, color = sky.ink, fontSize = 22.sp, lineHeight = 36.sp, maxLines = 2, fontFamily = MushafFontFamily, modifier = Modifier.fillMaxWidth(), bypassNumerals = true)
-                        Spacer(Modifier.height(6.dp))
-                        Text(if (ar) "سورة ${ch.name} · الآية ${hit.ayah}" else "${ch.transliteration} · ${hit.surah}:${hit.ayah}", color = sky.inkSoft, fontSize = 13.sp)
+            val hitState = androidx.compose.foundation.lazy.rememberLazyListState()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(Modifier.fillMaxSize(), state = hitState, verticalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(end = 20.dp, bottom = 124.dp)) {
+                if (hits.isEmpty()) item {
+                    Text(
+                        if (ar) "لا توجد آية بهذه الكلمات." else "No ayah has these words. Try typing them in Arabic.",
+                        color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
+                    )
+                }
+                items(hits, key = { "hit-${it.surah}:${it.ayah}" }) { hit ->
+                    val ch = chapter(hit.surah) ?: return@items
+                    GlassPanel(Modifier.fillMaxWidth().clickable { open(ch, hit.ayah) }, cornerRadius = Radius.row, tint = 0.8f, lens = false) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                            Text(hit.text, color = sky.ink, fontSize = 22.sp, lineHeight = 36.sp, maxLines = 2, fontFamily = MushafFontFamily, modifier = Modifier.fillMaxWidth(), bypassNumerals = true)
+                            Spacer(Modifier.height(8.dp))
+                            Text(if (ar) "سورة ${ch.name} · الآية ${hit.ayah}" else "${ch.transliteration} · ${hit.surah}:${hit.ayah}", color = sky.inkSoft, fontSize = 13.sp)
+                        }
                     }
                 }
             }
-            return@LazyColumn
-        }
-
-        // Carry on: the surah you were in, with the khatmah's progress beside it.
-        item {
-            val target = resumeChapter ?: chapter(1)
-            if (target != null) {
-                GlassPanel(Modifier.fillMaxWidth().clickable { open(target, null) }, cornerRadius = 28.dp) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                if (resumeChapter != null) (if (ar) "تابع القراءة" else "Continue reading") else (if (ar) "ابدأ القراءة" else "Start reading"),
-                                color = sky.inkSoft, fontSize = 14.sp,
-                            )
-                            Text(
-                                if (ar) "سورة ${target.name}" else target.transliteration,
-                                color = sky.ink, fontSize = 26.sp, fontFamily = if (ar) SurahNameFontFamily else null, maxLines = 1,
-                            )
+            QuranScrollbar(hitState, Modifier.align(Alignment.CenterEnd).fillMaxHeight().padding(bottom = 124.dp))
+            }
+        } else {
+            // Everything on one screen. It scrolls only when a huge system font pushes it past the glass bar.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Carry on: the one rich moment. The khatmah is a thin line, the disc the way in.
+                val target = resumeChapter ?: chapter(1)
+                if (target != null) {
+                    GlassPanel(Modifier.fillMaxWidth().clickable { open(target, null) }, cornerRadius = Radius.panel) {
+                        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        if (resumeChapter != null) (if (ar) "تابع القراءة" else "Continue reading") else (if (ar) "ابدأ القراءة" else "Start reading"),
+                                        color = sky.inkSoft, fontSize = 14.sp,
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        if (ar) "سورة ${target.name}" else target.transliteration,
+                                        color = sky.ink, fontSize = 32.sp, lineHeight = 44.sp, fontFamily = if (ar) SurahNameFontFamily else null, maxLines = 1,
+                                    )
+                                }
+                                Box(Modifier.size(56.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Filled.PlayArrow, if (ar) "متابعة" else "Continue", tint = sky.ink, modifier = Modifier.size(28.dp))
+                                }
+                            }
                             if (khatmah != null) {
+                                val frac = (khatmah.pages.toFloat() / khatmah.totalPages).coerceIn(0f, 1f)
+                                Spacer(Modifier.height(20.dp))
+                                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.14f))) {
+                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(CircleShape).background(sky.ink))
+                                }
+                                Spacer(Modifier.height(8.dp))
                                 Text(
                                     if (ar) "الختمة: ${khatmah.pages} من ${khatmah.totalPages} صفحة" else "Khatmah: ${khatmah.pages} of ${khatmah.totalPages} pages",
                                     color = sky.inkSoft, fontSize = 13.sp, bypassNumerals = true,
                                 )
                             }
                         }
-                        Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                            val frac = khatmah?.let { (it.pages.toFloat() / it.totalPages).coerceIn(0f, 1f) } ?: 0f
-                            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-                                val stroke = 5.dp.toPx(); val inset = stroke / 2
-                                val arc = Size(size.width - stroke, size.height - stroke)
-                                drawArc(sky.ink.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), arc, style = Stroke(stroke))
-                                drawArc(sky.ink, -90f, 360f * frac, false, Offset(inset, inset), arc, style = Stroke(stroke, cap = StrokeCap.Round))
-                            }
-                            Icon(Icons.Filled.PlayArrow, if (ar) "متابعة" else "Continue", tint = sky.ink, modifier = Modifier.size(30.dp))
-                        }
                     }
                 }
-            }
-        }
 
-        // Listening: the Qur'an player (what is reciting now, or pick a downloaded surah).
-        item {
-            val now by io.github.sammynashed.emran.data.audio.QuranAudio.state.collectAsState()
-            GlassPanel(Modifier.fillMaxWidth().clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenPlayer() }, cornerRadius = 24.dp, tint = 0.9f, lens = false) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Headphones, null, tint = sky.ink, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
-                    val n = now
-                    Text(
-                        if (n != null && n.playing) (if (ar) "يُتلى الآن: سورة ${chapter(n.surah)?.name ?: n.surah}" else "Now reciting: ${chapter(n.surah)?.transliteration ?: n.surah}")
-                        else if (n != null) (if (ar) "موقوفة مؤقتًا: سورة ${chapter(n.surah)?.name ?: n.surah}" else "Paused: ${chapter(n.surah)?.transliteration ?: n.surah}")
-                        else (if (ar) "استمع إلى التلاوة" else "Listen to a recitation"),
-                        color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 1,
-                    )
-                    if (n?.playing == true) Icon(Icons.Filled.PlayArrow, null, tint = sky.inkSoft, modifier = Modifier.size(20.dp))
-                }
-            }
-        }
-
-        // Saved ayat and the reciter's voice, one tap each.
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                listOf(
-                    Triple(Icons.Outlined.BookmarkBorder, if (ar) "المحفوظات" else "Saved", onOpenSaved),
-                    Triple(Icons.Outlined.GraphicEq, if (ar) "القرّاء" else "Reciters", onOpenReciters),
-                ).forEach { (icon, label, go) ->
-                    GlassPanel(Modifier.weight(1f).clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }, cornerRadius = 24.dp, tint = 0.9f, lens = false) {
-                        Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(icon, null, tint = sky.ink, modifier = Modifier.size(24.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(label, color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-
-        // The video maker: a recitation over a nature clip, made on the phone.
-        item {
-            GlassPanel(Modifier.fillMaxWidth().clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onMakeVideo() }, cornerRadius = 24.dp, tint = 0.9f, lens = false) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(androidx.compose.material.icons.Icons.Outlined.Movie, null, tint = sky.ink, modifier = Modifier.size(24.dp))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (ar) "اصنع فيديو قرآني" else "Make a Qur'an video", color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                        Text(if (ar) "آيات بصوت قارئك على خلفية من الطبيعة" else "Ayat in your reciter's voice, over nature", color = sky.inkSoft, fontSize = 13.sp, maxLines = 1)
-                    }
-                }
-            }
-        }
-
-        // Your marks ("I stopped here"), newest first.
-        if (marks.isNotEmpty()) item {
-            Column {
-                Text(if (ar) "علاماتك" else "Your marks", color = sky.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 6.dp, top = 6.dp, bottom = 6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Your marks ("I stopped here"), newest first. All of them are in Saved.
+                if (marks.isNotEmpty()) LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(marks, key = { it.key }) { m ->
                         val ch = chapter(m.surah) ?: return@items
-                        GlassPanel(Modifier.clickable { open(ch, m.ayah) }, cornerRadius = 20.dp, tint = 0.9f, lens = false) {
-                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        GlassPanel(Modifier.clickable { open(ch, m.ayah) }, cornerRadius = Radius.control, tint = 0.9f, lens = false) {
+                            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Filled.Bookmark, null, tint = sky.ink, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
+                                Spacer(Modifier.width(8.dp))
                                 Text(if (ar) "${ch.name} · ${m.ayah}" else "${ch.transliteration} ${m.surah}:${m.ayah}", color = sky.ink, fontSize = 15.sp, maxLines = 1)
                             }
                         }
                     }
                 }
-            }
-        }
 
-        // Surahs | Ajzāʾ
-        item {
-            GlassPanel(Modifier.fillMaxWidth().padding(top = 6.dp), cornerRadius = 22.dp, tint = 0.7f, lens = false) {
-                Row(Modifier.fillMaxWidth().padding(4.dp)) {
-                    listOf(if (ar) "السور" else "Surahs", if (ar) "الأجزاء" else "Ajzāʾ").forEachIndexed { i, label ->
-                        Box(
-                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-                                .background(if (tab == i) sky.ink.copy(alpha = 0.14f) else androidx.compose.ui.graphics.Color.Transparent)
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); tab = i
+                // The four ways in besides reading. A dot on Listen while something recites.
+                val now by io.github.sammynashed.emran.data.audio.QuranAudio.state.collectAsState()
+                val reciting = now?.playing == true
+                val doors = listOf(
+                    Triple(Icons.Outlined.Headphones, if (ar) "استمع" else "Listen", onOpenPlayer),
+                    Triple(Icons.Outlined.GraphicEq, if (ar) "القرّاء" else "Reciters", onOpenReciters),
+                    Triple(Icons.Outlined.BookmarkBorder, if (ar) "المحفوظات" else "Saved", onOpenSaved),
+                    Triple(androidx.compose.material.icons.Icons.Outlined.Movie, if (ar) "فيديو" else "Video", onMakeVideo),
+                )
+                GlassPanel(Modifier.fillMaxWidth(), cornerRadius = Radius.row, tint = 0.9f, lens = false) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
+                        doors.forEachIndexed { i, (icon, label, go) ->
+                            val source = remember { MutableInteractionSource() }
+                            val pressed by source.collectIsPressedAsState()
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                    .alpha(if (pressed) 0.6f else 1f)
+                                    .clickable(interactionSource = source, indication = null) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); go() }
+                                    .padding(vertical = 4.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                                    Icon(icon, null, tint = sky.ink, modifier = Modifier.size(26.dp))
+                                    if (i == 0 && reciting) {
+                                        Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(12.dp).background(sky.orb, CircleShape).border(1.5.dp, sky.ink.copy(alpha = 0.55f), CircleShape))
+                                    }
                                 }
-                                .padding(vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { Text(label, color = sky.ink, fontSize = 15.sp, fontWeight = if (tab == i) FontWeight.Bold else FontWeight.Medium) }
+                                Spacer(Modifier.height(4.dp))
+                                Text(label, color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                            }
+                        }
                     }
                 }
-            }
-        }
 
-        if (tab == 0) {
-            items(chapters, key = { "s${it.id}" }) { ch ->
-                GlassPanel(Modifier.fillMaxWidth().clickable { open(ch, null) }, cornerRadius = 24.dp, tint = 0.8f, lens = false) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            Text(ch.id.toString(), color = sky.ink, fontSize = (14f * minOf(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1.3f) / androidx.compose.ui.platform.LocalDensity.current.fontScale).sp, lineHeight = (16f * minOf(androidx.compose.ui.platform.LocalDensity.current.fontScale, 1.3f) / androidx.compose.ui.platform.LocalDensity.current.fontScale).sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                        }
-                        Spacer(Modifier.width(14.dp))
+                // Group khatmah: friends tick juz together, shared by copy-paste code. Opens its own screens.
+                GlassPanel(Modifier.fillMaxWidth().clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenGroupKhatmah() }, cornerRadius = Radius.row, tint = 0.9f, lens = false) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
+                            Text(if (ar) "الختمة الجماعية" else "Group khatmah", color = sky.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                if (ar) ch.name else ch.transliteration,
-                                color = sky.ink, fontSize = if (ar) 24.sp else 17.sp, fontWeight = FontWeight.Medium, maxLines = 1,
-                                fontFamily = if (ar) SurahNameFontFamily else null,
+                                if (ar) "اقرؤوا معاً وتابعوا الأجزاء مع أصدقائكم" else "Read together, track juz with friends",
+                                color = sky.inkSoft, fontSize = 13.sp,
                             )
-                            Text(surahMetaLabel(ch.type, ch.total_verses, lang), color = sky.inkSoft, fontSize = 12.sp, maxLines = 1)
                         }
-                        if (ch.id in withAudio) {
-                            Icon(Icons.Outlined.Headphones, if (ar) "التلاوة منزّلة" else "Audio downloaded", tint = sky.inkSoft, modifier = Modifier.size(20.dp))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = sky.inkSoft, modifier = Modifier.size(24.dp))
+                    }
+                }
+
+                // Browse: every surah and every juzʾ, one tap away in their own list.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    listOf(
+                        Triple(0, if (ar) "السور" else "Surahs", if (ar) "١١٤ سورة" else "114 surahs"),
+                        Triple(1, if (ar) "الأجزاء" else "Ajzāʾ", if (ar) "٣٠ جزءًا" else "30 parts"),
+                    ).forEach { (i, label, count) ->
+                        GlassPanel(Modifier.weight(1f).clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); browse = i }, cornerRadius = Radius.row, tint = 0.9f, lens = false) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp)) {
+                                Text(label, color = sky.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Spacer(Modifier.height(4.dp))
+                                Text(count, color = sky.inkSoft, fontSize = 13.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
-            }
-        } else {
-            items(JUZ_START.size, key = { "j$it" }) { i ->
-                val (s, a) = JUZ_START[i]
-                val ch = chapter(s)
-                GlassPanel(
-                    Modifier.fillMaxWidth().clickable { if (ch != null) open(ch, if (a > 1) a else null) },
-                    cornerRadius = 24.dp, tint = 0.8f, lens = false,
-                ) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(42.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                            Text("${i + 1}", color = sky.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(if (ar) "الجزء ${i + 1}" else "Juzʾ ${i + 1}", color = sky.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                if (ar) "يبدأ من سورة ${ch?.name ?: s} · الآية $a" else "Starts at ${ch?.transliteration ?: s} $s:$a",
-                                color = sky.inkSoft, fontSize = 13.sp, maxLines = 1,
-                            )
-                        }
-                    }
-                }
+                Spacer(Modifier.height(108.dp))
             }
         }
+    }
+}
+
+/** One quiet list row: a muted number, the title and its line, an optional mark, and a hairline under it. */
+@Composable
+private fun ListRow(num: Int, onClick: () -> Unit, trailing: @Composable () -> Unit = {}, text: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val sky = LocalSky.current
+    Column(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                num.toString(), color = sky.inkSoft, fontSize = 15.sp, fontFamily = io.github.sammynashed.emran.ui.theme.InterFontFamily,
+                style = TextStyle(fontFeatureSettings = "tnum"), bypassNumerals = true, maxLines = 1, softWrap = false, modifier = Modifier.width(36.dp),
+            )
+            Column(Modifier.weight(1f), content = text)
+            trailing()
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(sky.ink.copy(alpha = 0.08f)))
+    }
+}
+
+@Composable
+private fun EmptyNote(text: String) {
+    Text(text, color = LocalSky.current.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 32.dp))
+}
+
+/** The one search field of the Qur'an tab: the same quiet glass pill on the page and inside each list. */
+@Composable
+internal fun QuranSearchField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val sky = LocalSky.current
+    val ar = io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar"
+    GlassPanel(modifier.fillMaxWidth(), cornerRadius = Radius.row, tint = 0.9f, lens = false) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Search, null, tint = sky.inkSoft, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(12.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Text(placeholder, color = sky.inkSoft, fontSize = 16.sp)
+                BasicTextField(
+                    value = value, onValueChange = onChange, singleLine = true,
+                    textStyle = TextStyle(color = sky.ink, fontSize = 17.sp), cursorBrush = SolidColor(sky.ink),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (value.isNotEmpty()) {
+                Icon(Icons.Filled.Close, if (ar) "مسح" else "Clear", tint = sky.inkSoft, modifier = Modifier.size(22.dp).clickable { onChange("") })
+            }
+        }
+    }
+}
+
+/** A thin scrollbar on the edge of a list: shows where you are, and dragging it jumps there. */
+@Composable
+private fun QuranScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
+    val info = state.layoutInfo
+    val first = info.visibleItemsInfo.firstOrNull()?.size?.coerceAtLeast(1) ?: 1
+    ScrollbarCore(
+        total = info.totalItemsCount, visible = info.visibleItemsInfo.size,
+        pos = state.firstVisibleItemIndex + state.firstVisibleItemScrollOffset.toFloat() / first,
+        jump = { state.scrollToItem(it) }, modifier = modifier,
+    )
+}
+
+@Composable
+private fun QuranScrollbar(state: androidx.compose.foundation.lazy.grid.LazyGridState, modifier: Modifier = Modifier) {
+    val info = state.layoutInfo
+    ScrollbarCore(
+        total = info.totalItemsCount, visible = info.visibleItemsInfo.size,
+        pos = state.firstVisibleItemIndex.toFloat(),
+        jump = { state.scrollToItem(it) }, modifier = modifier,
+    )
+}
+
+@Composable
+private fun ScrollbarCore(total: Int, visible: Int, pos: Float, jump: suspend (Int) -> Unit, modifier: Modifier) {
+    val sky = LocalSky.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var dragging by remember { mutableStateOf(false) }
+    if (total == 0 || visible >= total) return
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.width(24.dp)) {
+        val thumbH = maxOf(maxHeight * (visible.toFloat() / total), 48.dp)
+        val prog = (pos / (total - visible).coerceAtLeast(1)).coerceIn(0f, 1f)
+        val thumbY = (maxHeight - thumbH) * prog
+        Box(
+            Modifier.fillMaxSize().pointerInput(total, visible) {
+                detectVerticalDragGestures(
+                    onDragStart = { dragging = true },
+                    onDragEnd = { dragging = false },
+                    onDragCancel = { dragging = false },
+                ) { change, _ ->
+                    val f = (change.position.y / size.height).coerceIn(0f, 1f)
+                    scope.launch { jump((f * (total - visible)).toInt()) }
+                }
+            },
+        ) {
+            Box(
+                Modifier.align(Alignment.TopEnd).offset(y = thumbY)
+                    .padding(end = 4.dp).width(if (dragging) 8.dp else 4.dp).height(thumbH).clip(CircleShape)
+                    .background(sky.ink.copy(alpha = if (dragging) 0.7f else 0.35f)),
+            )
+        }
+    }
+}
+
+/** One cell of the two-column index: a muted number beside the name and a quiet line under it. */
+@Composable
+private fun IndexCell(num: Int?, onClick: () -> Unit, modifier: Modifier = Modifier, title: @Composable () -> Unit, line: @Composable () -> Unit) {
+    val sky = LocalSky.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // The same frost the panes carry (deep navy by night, soft white by day), a step denser than the sky behind it,
+    // so a tile reads as a surface and not as a patch of cloud.
+    val frost = androidx.compose.ui.graphics.lerp(Color(0xFF0A1630).copy(alpha = 0.58f), Color.White.copy(alpha = 0.62f), sky.darkInk)
+    Row(
+        modifier.alpha(if (pressed) 0.7f else 1f).clip(RoundedCornerShape(Radius.control)).background(frost)
+            .border(1.dp, sky.ink.copy(alpha = 0.10f), RoundedCornerShape(Radius.control))
+            .clickable(interactionSource = source, indication = null, onClick = onClick)
+            .heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (num != null) Text(
+            num.toString(), color = sky.inkSoft, fontSize = 13.sp, fontFamily = io.github.sammynashed.emran.ui.theme.InterFontFamily,
+            style = TextStyle(fontFeatureSettings = "tnum"), bypassNumerals = true, maxLines = 1, softWrap = false, modifier = Modifier.width(36.dp),
+        )
+        Column(Modifier.weight(1f)) { title(); line() }
     }
 }

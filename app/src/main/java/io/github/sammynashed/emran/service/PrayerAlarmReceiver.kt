@@ -20,6 +20,8 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     companion object {
         private var mediaPlayer: android.media.MediaPlayer? = null
         private var volumeReceiver: BroadcastReceiver? = null
+        /** The user's own notification volume, put back when a fixed-level adhan ends. */
+        private var savedNotifVolume: Int? = null
         private var focusRequest: android.media.AudioFocusRequest? = null
         private val fadeHandler = android.os.Handler(android.os.Looper.getMainLooper())
         private var fadeStep: Runnable? = null
@@ -60,6 +62,11 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 runCatching { am?.setStreamVolume(android.media.AudioManager.STREAM_ALARM, prev, 0) }
             }
             savedAlarmVolume = null
+            savedNotifVolume?.let { prev ->
+                val am = (context?.applicationContext ?: appContextForFocus)?.getSystemService(Context.AUDIO_SERVICE) as? android.media.AudioManager
+                runCatching { am?.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, prev, 0) }
+            }
+            savedNotifVolume = null
             (context?.applicationContext ?: appContextForFocus)?.let { AdhanKeepAliveService.stop(it) }
             // Always unregister, even when the caller has no Context (the app opening, for instance): a receiver that is
             // only forgotten stays registered and kills the NEXT adhan the moment the volume changes.
@@ -328,6 +335,21 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                         AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
                     )
                 }
+            }
+            if (!wake && AdhanPolicy.fixedLevel(context)) {
+                // Fixed level: the cap is a share of the phone's MAXIMUM, not of whatever the slider was left at. Set the
+                // notification stream to that level (rounded up) and make up the rest with the player's gain; put the
+                // user's volume back afterwards. (Silent and Do Not Disturb were already decided: we only get here to play.)
+                runCatching {
+                    val nMax = audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_NOTIFICATION)
+                    val wanted = AdhanPolicy.loudness(context) / 100f * nMax
+                    val step = Math.ceil(wanted.toDouble()).toInt().coerceIn(1, nMax)
+                    savedNotifVolume = audioManager.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)
+                    audioManager.setStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION, step, 0)
+                    val actual = audioManager.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION).coerceAtLeast(1)
+                    gain = (wanted / actual).let { it * it }.coerceIn(0.03f, 1f)
+                    android.util.Log.d("PrayerAlarmReceiver", "fixed level: notification stream $savedNotifVolume -> $actual (wanted ${"%.1f".format(wanted)} of $nMax), gain $gain")
+                }.onFailure { savedNotifVolume = null; android.util.Log.w("PrayerAlarmReceiver", "fixed level: could not set the volume", it) }
             }
             val request = android.media.AudioFocusRequest.Builder(
                 if (wake) android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT else android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK

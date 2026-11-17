@@ -7,8 +7,8 @@ import android.media.MediaMetadataRetriever
 import java.io.File
 
 /**
- * The nature clips a Qur'an video can sit on. They ship inside the app (assets/video_bg/), a few hundred KB each:
- * a downloadable pack would come from GitHub's file servers, which Syrian users can't reach without a VPN.
+ * The nature clips a Qur'an video can sit on. They are the optional "video-bg" pack (data/packs/Packs.kt), a few
+ * hundred KB to 2 MB each, kept in the app's private storage once downloaded.
  *
  * Each clip is muted and loops without a visible seam (made with ffmpeg: the first two seconds are faded over the
  * tail; a clip whose sun climbs keeps one frozen sky over its moving clouds instead), so the renderer can simply
@@ -16,8 +16,8 @@ import java.io.File
  */
 object VideoBackgrounds {
     class Clip(val id: String, val ar: String, val en: String, val category: String) {
-        val asset get() = "video_bg/$id.mp4"
-        val uri get() = "asset:///$asset"
+        fun file(context: Context) = File(context.filesDir, "packs/video-bg/$id.mp4")
+        fun uri(context: Context): String = android.net.Uri.fromFile(file(context)).toString()
         fun name(ar: Boolean) = if (ar) this.ar else en
     }
 
@@ -49,7 +49,7 @@ object VideoBackgrounds {
         if (f.exists()) BitmapFactory.decodeFile(f.path)?.let { return it }
         return runCatching {
             val r = MediaMetadataRetriever()
-            context.assets.openFd(clip.asset).use { fd -> r.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+            r.setDataSource(clip.file(context).path)
             val frame = r.getFrameAtTime(1_500_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             r.release()
             frame?.let { full ->
@@ -65,7 +65,7 @@ object VideoBackgrounds {
     /** Length of one copy of the clip in microseconds. */
     fun durationUs(context: Context, clip: Clip): Long = runCatching {
         val r = MediaMetadataRetriever()
-        context.assets.openFd(clip.asset).use { fd -> r.setDataSource(fd.fileDescriptor, fd.startOffset, fd.length) }
+        r.setDataSource(clip.file(context).path)
         val ms = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 8000L
         r.release()
         ms * 1000

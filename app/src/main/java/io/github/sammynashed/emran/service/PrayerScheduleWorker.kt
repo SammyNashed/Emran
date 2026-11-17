@@ -52,6 +52,8 @@ class PrayerScheduleWorker(
             // The morning/evening adhkar reminders ride along with every re-arm of the adhan alarms.
             runCatching { AdhkarReminders.scheduleAll(applicationContext) }
             runCatching { FloatingDhikr.schedule(applicationContext) }
+            // The prayer-times notification (if switched on) moves to the new times.
+            runCatching { PrayerStatus.refresh(applicationContext) }
 
             // Trigger Widget Update pipeline
             io.github.sammynashed.emran.glance.WidgetUpdater.updateAllWidgets(applicationContext)

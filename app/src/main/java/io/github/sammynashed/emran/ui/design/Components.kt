@@ -466,7 +466,7 @@ fun ScreenHeader(
         Spacer(Modifier.width(Space.lg))
         Column(Modifier.weight(1f)) {
             Text(
-                title, color = sky.ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold,
+                title, color = sky.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.quietStars(),
             )
@@ -488,10 +488,10 @@ fun GlassSectionLabel(text: String, modifier: Modifier = Modifier) {
         text,
         color = sky.inkSoft,
         fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Medium,
         // Letter-spacing breaks the joins between Arabic letters, so only Latin gets it.
-        letterSpacing = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 0.sp else 1.2.sp,
-        modifier = modifier.padding(start = 6.dp, bottom = 8.dp),
+        letterSpacing = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 0.sp else 0.2.sp,
+        modifier = modifier.padding(start = 8.dp, bottom = 8.dp),
     )
 }
 

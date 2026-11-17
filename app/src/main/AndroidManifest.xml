@@ -18,7 +18,7 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Optional, user-initiated from Settings: keeps adhan reliable under Doze. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
-    <!-- Haptic feedback for the tasbeeh counter and Qada incrementors. -->
+    <!-- Haptic feedback for the tasbeeh counter. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Optional, opt-in from Settings: the floating dhikr card drawn over other apps. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
@@ -119,6 +119,11 @@
 
         <receiver
             android:name=".service.PrayerAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
+            android:name=".service.PrayerStatusReceiver"
             android:enabled="true"
             android:exported="false" />
 

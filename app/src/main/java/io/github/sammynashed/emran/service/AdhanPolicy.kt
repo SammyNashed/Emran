@@ -25,6 +25,7 @@ object AdhanPolicy {
 
     private const val PREFS = "emran_settings"
     private const val KEY_LOUDNESS = "adhan_loudness"
+    private const val KEY_FIXED = "adhan_fixed_level"
     private const val KEY_WAKE = "adhan_wake_fajr"
     private const val KEY_WAKE_LOUDNESS = "adhan_wake_loudness"
     private const val KEY_FULL = "adhan_full"
@@ -48,6 +49,17 @@ object AdhanPolicy {
 
     fun setLoudness(context: Context, value: Int) {
         prefs(context).edit().putInt(KEY_LOUDNESS, value.coerceIn(20, 100)).apply()
+    }
+
+    /**
+     * "Fixed level" (a friend's idea, 2026-11): the adhan plays at [loudness] percent of the phone's MAXIMUM volume whatever the
+     * volume is set to, so it is always heard. Off (the default) = it follows the notification volume and the cap only lowers it.
+     * Silent, vibrate and Do Not Disturb are respected either way.
+     */
+    fun fixedLevel(context: Context): Boolean = prefs(context).getBoolean(KEY_FIXED, false)
+
+    fun setFixedLevel(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_FIXED, on).apply()
     }
 
     /** The wake-up adhan has its own cap, separate from the everyday one: loud enough to wake you, never "maximum". */

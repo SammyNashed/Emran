@@ -138,8 +138,14 @@ object SkyEngine {
         val dayFraction = if (isha > fajr) ((n - fajr) / (isha - fajr)).coerceIn(0.0, 1.0).toFloat() else 0f
         val sun = smoothBetween(n, sunrise - 20, sunrise + 10) * (1f - smoothBetween(n, maghrib - 10, maghrib + 25))
 
-        // Text sits around the middle of the screen, so contrast is judged on `mid`.
-        val darkInk = smoothBetween(palette.mid.luminance().toDouble(), 0.16, 0.32)
+        // Text sits around the middle of the screen, so contrast is judged on `mid`. The ink is
+        // either white or navy, whichever reads better on `mid`, never a blend: a blend is grey,
+        // and between Asr and Maghrib grey ink on the mauve sky fell to ~1.5:1 (unreadable for
+        // a quarter of an hour every afternoon). SkyHost fades the switch so it doesn't snap.
+        val midLum = palette.mid.luminance() + 0.05f
+        val onWhite = 1.05f / midLum
+        val onNavy = midLum / (SkyState.INK_DARK.luminance() + 0.05f)
+        val darkInk = if (onNavy >= onWhite) 1f else 0f
 
         // Cards, the dock and the lower half of every page sit on `low`/`glow`. Once the ink
         // turns white (before Maghrib the middle darkens while the horizon is still bright

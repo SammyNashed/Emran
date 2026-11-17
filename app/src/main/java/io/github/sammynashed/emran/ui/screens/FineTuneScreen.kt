@@ -88,6 +88,8 @@ fun FineTuneScreen(
     onOpenCalculation: () -> Unit = {},
     onOpenReliableAlerts: () -> Unit = {},
     onOpenFloatingDhikr: () -> Unit = {},
+    onOpenStorage: () -> Unit = {},
+    onOpenPrayerStatus: () -> Unit = {},
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -273,6 +275,13 @@ fun FineTuneScreen(
                         )
                         GlassDivider()
                         SettingsRow(
+                            icon = Icons.Default.Schedule,
+                            title = if (ar) "المواقيت في الإشعارات" else "Prayer times in notifications",
+                            value = if (io.github.sammynashed.emran.service.PrayerStatus.isOn(context)) (if (ar) "مفعّل" else "On") else (if (ar) "متوقف" else "Off"),
+                            onClick = onOpenPrayerStatus,
+                        )
+                        GlassDivider()
+                        SettingsRow(
                             icon = Icons.Default.Explore,
                             title = if (ar) "المواقيت" else "Prayer times",
                             value = LocationPresets.getLocalizedName(activeLocationName, lang),
@@ -392,7 +401,7 @@ fun FineTuneScreen(
 
                 "app" -> SettingsSubPage(
                     title = if (ar) "التطبيق" else "App",
-                    subtitle = if (ar) "اللغة وصيغة الوقت والخلفية" else "Language, clock and background",
+                    subtitle = if (ar) "اللغة والوقت والخلفية والتخزين" else "Language, clock, background and storage",
                     onBack = { settingsPage = null },
                 ) {
                     GlassGroup {
@@ -444,6 +453,13 @@ fun FineTuneScreen(
                                     modifier = Modifier.width(segW(if (ar) 172 else 150)),
                                 )
                             },
+                        )
+                        GlassDivider()
+                        SettingsRow(
+                            icon = androidx.compose.material.icons.Icons.Default.Storage,
+                            minHeight = 50.dp,
+                            title = if (ar) "التخزين والتنزيلات" else "Storage & downloads",
+                            onClick = onOpenStorage,
                         )
                     }
                 }

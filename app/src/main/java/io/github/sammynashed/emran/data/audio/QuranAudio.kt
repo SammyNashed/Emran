@@ -11,7 +11,9 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import io.github.sammynashed.emran.service.QuranAudioService
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -84,16 +86,37 @@ object QuranAudio {
     /** Plays [surah] by [r] from [fromAyah]; it replaces the queue. The surah must be downloaded. */
     suspend fun play(context: Context, r: Reciter, surah: Int, surahName: String, fromAyah: Int = 1) {
         val c = connect(context)
-        c.setMediaItems(itemsFor(context, r, surah, surahName, fromAyah))
+        val items = itemsFor(context, r, surah, surahName, fromAyah)
+        // Some files end with the next ayah's first letter, cut mid-sound: end those items before it.
+        // The first few are checked now, the rest in the background (results are cached beside the files).
+        val quick = withContext(Dispatchers.IO) { items.mapIndexed { i, it -> if (i < 6) trimmed(it) else it } }
+        c.setMediaItems(quick)
         c.prepare()
         c.play()
+        CoroutineScope(Dispatchers.IO).launch {
+            for (i in 6 until items.size) {
+                val t = trimmed(items[i])
+                if (t === items[i]) continue
+                withContext(Dispatchers.Main) {
+                    if (i < c.mediaItemCount && c.getMediaItemAt(i).mediaId == t.mediaId && i != c.currentMediaItemIndex) c.replaceMediaItem(i, t)
+                }
+            }
+        }
+    }
+
+    private fun trimmed(it: MediaItem): MediaItem {
+        val id = it.mediaId.split(":")
+        if (id.getOrNull(2)?.toIntOrNull()?.let { a -> a <= 0 } != false) return it
+        val f = File(it.localConfiguration?.uri?.path ?: return it)
+        val end = io.github.sammynashed.emran.data.video.RecitationJoiner.playbackEndUs(f) ?: return it
+        return it.buildUpon().setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionUs(end).build()).build()
     }
 
     /** Adds a downloaded surah to the end of the queue (starts playing if nothing was). */
     suspend fun enqueue(context: Context, r: Reciter, surah: Int, surahName: String) {
         val c = connect(context)
         if (c.mediaItemCount == 0) { play(context, r, surah, surahName); return }
-        c.addMediaItems(itemsFor(context, r, surah, surahName))
+        c.addMediaItems(withContext(Dispatchers.IO) { itemsFor(context, r, surah, surahName).mapIndexed { i, it -> if (i < 6) trimmed(it) else it } })
     }
 
     /** The surahs in the queue, in order (each once). */
@@ -139,9 +162,10 @@ object QuranAudio {
         controllerOrNull()?.repeatMode = if (mode == Repeat.AYAH) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
     }
 
-    private fun item(r: Reciter, surah: Int, ayah: Int, file: File, surahName: String) = MediaItem.Builder()
+    private fun item(r: Reciter, surah: Int, ayah: Int, file: File, surahName: String, endUs: Long? = null) = MediaItem.Builder()
         .setMediaId("${r.id}:$surah:$ayah")
         .setUri(Uri.fromFile(file))
+        .apply { if (endUs != null) setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setEndPositionUs(endUs).build()) }
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(if (ayah <= 0) "سورة $surahName" else "سورة $surahName · $ayah")

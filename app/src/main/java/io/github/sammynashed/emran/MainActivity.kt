@@ -198,7 +198,7 @@ class MainActivity : ComponentActivity() {
                             (currentRoute == "home" && activeTabRoute == "finetune") ||
                             currentRoute == "prayer_times" || currentRoute == "calendar" || currentRoute == "reciters" || currentRoute == "quran_player" || currentRoute == "compass" ||
                             currentRoute == "dhikr" || currentRoute?.startsWith("ayah/") == true || currentRoute == "ayah_pick" ||
-                            currentRoute == "testers" || currentRoute?.startsWith("quran_video") == true || currentRoute == "adhan_behavior" || currentRoute == "floating_dhikr" || currentRoute == "floating_dhikr_pick" || currentRoute == "calculation" || currentRoute == "reliable_alerts" || currentRoute == "adhkar" || currentRoute?.startsWith("adhkar_category/") == true ||
+                            currentRoute == "testers" || currentRoute?.startsWith("quran_video") == true || currentRoute == "adhan_behavior" || currentRoute == "storage" || currentRoute == "prayer_status" || currentRoute == "floating_dhikr" || currentRoute == "floating_dhikr_pick" || currentRoute == "calculation" || currentRoute == "reliable_alerts" || currentRoute == "adhkar" || currentRoute?.startsWith("adhkar_category/") == true ||
                             currentRoute?.startsWith("adhkar_detail/") == true ||
                             currentRoute == "hadith" || currentRoute?.startsWith("hadith_") == true || currentRoute?.startsWith("bookmarks") == true
                         SkyHost(
@@ -328,6 +328,7 @@ class MainActivity : ComponentActivity() {
                                                     viewModel = quranViewModel,
                                                     onOpenReciters = { navController.navigate("reciters") { launchSingleTop = true } },
                                                     onOpenSaved = { navController.navigate("bookmarks?tab=quran") { launchSingleTop = true } },
+                                                    onOpenGroupKhatmah = { navController.navigate("khatmah_groups") { launchSingleTop = true } },
                                                     onMakeVideo = { s, a ->
                                                         activeTabRoute = "quran"
                                                         navController.navigate(if (s != null) "quran_video?surah=$s&ayah=${a ?: 1}" else "quran_video") { launchSingleTop = true }
@@ -346,7 +347,9 @@ class MainActivity : ComponentActivity() {
                                                     onOpenAdhanBehavior = { navController.navigate("adhan_behavior") { launchSingleTop = true } },
                                                     onOpenCalculation = { navController.navigate("calculation") { launchSingleTop = true } },
                                                     onOpenReliableAlerts = { navController.navigate("reliable_alerts") { launchSingleTop = true } },
-                                                    onOpenFloatingDhikr = { navController.navigate("floating_dhikr") { launchSingleTop = true } }
+                                                    onOpenFloatingDhikr = { navController.navigate("floating_dhikr") { launchSingleTop = true } },
+                                                    onOpenStorage = { navController.navigate("storage") { launchSingleTop = true } },
+                                                    onOpenPrayerStatus = { navController.navigate("prayer_status") { launchSingleTop = true } }
                                                 )
                                             }
                                         }
@@ -533,6 +536,29 @@ class MainActivity : ComponentActivity() {
                                     composable("floating_dhikr_pick") {
                                         io.github.sammynashed.emran.ui.screens.FloatingDhikrPickScreen(onBack = { navController.popBackStack() })
                                     }
+                                    composable("prayer_status") {
+                                        io.github.sammynashed.emran.ui.screens.PrayerStatusScreen(lang = currentLanguage, onBack = { navController.popBackStack() })
+                                    }
+
+                                    composable("storage") {
+                                        io.github.sammynashed.emran.ui.screens.StorageScreen(lang = currentLanguage, onBack = { navController.popBackStack() })
+                                    }
+
+                                    composable("khatmah_groups") {
+                                        io.github.sammynashed.emran.ui.screens.GroupKhatmahListScreen(
+                                            lang = currentLanguage,
+                                            onBack = { navController.popBackStack() },
+                                            onOpen = { id -> navController.navigate("khatmah_group/$id") },
+                                        )
+                                    }
+                                    composable("khatmah_group/{groupId}") { entry ->
+                                        io.github.sammynashed.emran.ui.screens.GroupKhatmahDetailScreen(
+                                            lang = currentLanguage,
+                                            groupId = entry.arguments?.getString("groupId").orEmpty(),
+                                            onBack = { navController.popBackStack() },
+                                        )
+                                    }
+
                                     composable("adhan_behavior") {
                                         io.github.sammynashed.emran.ui.screens.AdhanBehaviorScreen(
                                             viewModel = viewModel,

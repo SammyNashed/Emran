@@ -48,13 +48,6 @@ object TafsirLibrary {
             Edition(MUKHTASAR_AR, "ar", "المختصر في تفسير القرآن الكريم", "Al-Mukhtasar", true, 0),
             Edition(MUKHTASAR_EN, "en", "المختصر (إنجليزي)", "Al-Mukhtasar (English)", true, 0),
         )
-        val am = context.applicationContext.assets
-        am.list("tafsir")?.sorted()?.forEach { id ->
-            runCatching {
-                val m = JSONObject(am.open("tafsir/$id/meta.json").bufferedReader().use { it.readText() })
-                out += Edition(id, m.getString("lang"), m.getString("nameAr"), m.getString("nameEn"), true, 0)
-            }
-        }
         dir(context).listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach { d ->
             runCatching {
                 val m = JSONObject(File(d, "meta.json").readText())

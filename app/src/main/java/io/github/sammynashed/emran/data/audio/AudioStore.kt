@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -128,13 +129,42 @@ object AudioStore {
         }
     }
 
-    /** One file, written beside its final name and renamed, so a cut connection leaves nothing half-done. */
-    private fun fetch(from: String, to: File) {
+    /** The server answered, but not with the file (404 and friends): trying again won't help. */
+    class Refused(message: String) : IOException(message)
+
+    /**
+     * One file, written beside its final name and renamed, so a cut connection leaves nothing
+     * half-done. A dropped or timed-out connection is tried [TRIES] times with a short pause, since
+     * one bad moment on a weak line used to fail a whole surah. Shared by the reciter downloads
+     * and the Qur'an video maker.
+     */
+    suspend fun fetch(from: String, to: File) {
+        var last: IOException? = null
+        for (attempt in 0 until TRIES) {
+            if (attempt > 0) delay(1_500L * attempt)
+            try {
+                fetchOnce(from, to)
+                return
+            } catch (e: Refused) {
+                throw e
+            } catch (e: IOException) {
+                last = e
+            }
+        }
+        throw last ?: IOException("could not fetch $from")
+    }
+
+    private const val TRIES = 3
+
+    private suspend fun fetchOnce(from: String, to: File) = withContext(Dispatchers.IO) {
+        to.parentFile?.mkdirs()
         val tmp = File(to.path + ".tmp")
         val c = URL(from).openConnection() as HttpURLConnection
         c.connectTimeout = 20_000; c.readTimeout = 30_000
         try {
-            if (c.responseCode != 200) throw IOException("HTTP ${c.responseCode} for $from")
+            val code = c.responseCode
+            if (code in 400..499) throw Refused("HTTP $code for $from")
+            if (code != 200) throw IOException("HTTP $code for $from")
             c.inputStream.use { input -> tmp.outputStream().use { input.copyTo(it) } }
             if (tmp.length() < 1_000 || !tmp.renameTo(to)) throw IOException("bad file $from")
         } finally {

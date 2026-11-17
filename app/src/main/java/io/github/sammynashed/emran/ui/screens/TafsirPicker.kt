@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,6 +94,9 @@ private fun TafsirDialog(ar: Boolean, ink: Color, panel: Color, accent: Color, o
     val selected = remember(tick, lang) { TafsirLibrary.selectedId(context, lang) }
     var confirmDelete by remember { mutableStateOf<TafsirLibrary.Edition?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var downloadId by remember { mutableStateOf<String?>(null) }
+    val packTick by io.github.sammynashed.emran.data.packs.Packs.changes.collectAsState()
+    val morePacks = remember(tick, packTick) { io.github.sammynashed.emran.data.packs.Packs.DEFS.filter { it.id.startsWith("tafsir-") && !io.github.sammynashed.emran.data.packs.Packs.isInstalled(context, it.id) } }
 
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@rememberLauncherForActivityResult
@@ -149,6 +153,25 @@ private fun TafsirDialog(ar: Boolean, ink: Color, panel: Color, accent: Color, o
                     }
                 }
             }
+            if (morePacks.isNotEmpty()) {
+                Spacer(Modifier.size(10.dp))
+                Text(if (ar) "تفاسير للتنزيل" else "More tafsirs to download", color = ink.copy(alpha = 0.6f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.size(6.dp))
+                morePacks.forEach { d ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                            .clickable { downloadId = d.id }.padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(d.name(ar), color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                            Text(packSize(io.github.sammynashed.emran.data.packs.Packs.totalBytes(d.id), ar), color = ink.copy(alpha = 0.55f), fontSize = 12.sp)
+                        }
+                        Text(if (ar) "تنزيل" else "Download", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
             Spacer(Modifier.size(12.dp))
             Box(
                 Modifier
@@ -171,6 +194,15 @@ private fun TafsirDialog(ar: Boolean, ink: Color, panel: Color, accent: Color, o
                 color = ink.copy(alpha = 0.5f), fontSize = 11.sp, lineHeight = 15.sp,
             )
         }
+    }
+
+    downloadId?.let { pid ->
+        PackDownloadDialog(
+            packId = pid, ar = ar,
+            why = if (ar) "تفسير آخر للقراءة دون إنترنت." else "Another tafsir to read offline.",
+            onReady = { downloadId = null; TafsirLibrary.version.intValue++ },
+            onDismiss = { downloadId = null },
+        )
     }
 
     confirmDelete?.let { e ->
