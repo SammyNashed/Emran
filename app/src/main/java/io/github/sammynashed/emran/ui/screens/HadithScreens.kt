@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import io.github.sammynashed.emran.data.assets.AdhkarFolder
 import io.github.sammynashed.emran.data.assets.AdhkarItem
 import io.github.sammynashed.emran.data.assets.AdhkarRepository
+import io.github.sammynashed.emran.data.packs.Packs
 import io.github.sammynashed.emran.data.hadith.ArabicText
 import io.github.sammynashed.emran.data.hadith.Bookmark
 import io.github.sammynashed.emran.data.hadith.Hadith
@@ -196,11 +197,14 @@ fun HadithLibraryScreen(
     val lang = LocalAppLanguage.current
     val last = remember { LastRead.get(context)?.takeIf { HadithLibrary.book(context, it.first)?.let { b -> HadithLibrary.isInstalled(context, b) } == true } }
     val states by HadithPackStore.states.collectAsState()
+    // A delete does not always change the download states (a book that was never downloading stays Idle), so
+    // the pack change counter is part of the key too. Without it the list stayed stale until the screen was reopened.
+    val packChanges by Packs.changes.collectAsState()
     val bookmarks by HadithBookmarks.all.collectAsState()
     LaunchedEffect(Unit) { HadithBookmarks.ensureLoaded(context) }
 
-    // The installed check is a stat() per book; re-run whenever a download changes state.
-    val rows = remember(states) { HadithLibrary.books(context).map { it to HadithLibrary.isInstalled(context, it) } }
+    // The installed check is a stat() per book; re-run whenever a download or a delete changes anything.
+    val rows = remember(states, packChanges) { HadithLibrary.books(context).map { it to HadithLibrary.isInstalled(context, it) } }
     val ready = rows.filter { it.second }.map { it.first }
     val available = rows.filter { !it.second }.map { it.first }
     val downloadedBytes = ready.filter { !it.bundled }.sumOf { it.bytes }
