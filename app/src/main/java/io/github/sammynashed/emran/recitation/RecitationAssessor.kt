@@ -106,7 +106,7 @@ class RecitationAssessor(private val context: Context) {
             "95a01016aa1383bf60d28edfe5eaf6baecb65b71280cc5085b67ce05545d2798"
 
         /** The model inside the APK. */
-        const val BUNDLED_MODEL = "ratl/model/$MODEL_NAME"
+// (model is the "hifz" pack now; nothing is bundled)
 
         /** RATL requires exactly this rate. */
         const val SAMPLE_RATE = 16_000
