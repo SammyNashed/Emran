@@ -158,7 +158,8 @@ object GroupKhatmahCode {
 
     /** Returns the group, or a failure saying why the code is not usable. */
     fun decode(code: String): Result<GroupKhatmah> = runCatching {
-        val trimmed = code.trim()
+        // An invite carries the group's sync key after '#' (KhatmahSync); the code itself is what comes before it.
+        val trimmed = code.trim().substringBefore('#').trim()
         require(trimmed.startsWith(PREFIX)) { "not a khatmah code" }
         val rest = trimmed.removePrefix(PREFIX)
         val cut = rest.lastIndexOf('~')

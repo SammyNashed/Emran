@@ -841,7 +841,9 @@ fun QuranScreen(
                                 }
                             }
 
-                            val isContinuous by viewModel.isContinuousMode.collectAsState()
+                            val continuousPref by viewModel.isContinuousMode.collectAsState()
+                            // A juz spans surahs, so it reads like continuous mode (clipped to the juz by the view model).
+                            val isContinuous = continuousPref || state.juz != null
                             val focusAyah by viewModel.focusAyah.collectAsState()
 
                             val targetPageNum = remember(state.chapter.id, state.verses) {
@@ -913,7 +915,8 @@ fun QuranScreen(
                                 // is actually true. Recorded live rather than on exit,
                                 // so the widget moves while reading.
                                 LaunchedEffect(pagerState.currentPage, pages.size) {
-                                    if (pages.isNotEmpty() && pagerState.currentPage == pages.lastIndex) {
+                                    // A juz ends mid-surah: its last page is not the end of any surah.
+                                    if (state.juz == null && pages.isNotEmpty() && pagerState.currentPage == pages.lastIndex) {
                                         val versesOnPage = pages.getOrNull(pagerState.currentPage) ?: emptyList()
                                         val chapterId = versesOnPage.firstOrNull()?.chapterId ?: state.chapter.id
                                         viewModel.recordSurahCompleted(chapterId)

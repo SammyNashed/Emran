@@ -592,6 +592,11 @@ class MainActivity : ComponentActivity() {
                                             lang = currentLanguage,
                                             groupId = entry.arguments?.getString("groupId").orEmpty(),
                                             onBack = { navController.popBackStack() },
+                                            onOpenJuz = { juz ->
+                                                quranViewModel.openJuz(juz)
+                                                activeTabRoute = "quran"
+                                                navController.popBackStack("home", false)
+                                            },
                                         )
                                         }
                                     }

@@ -62,14 +62,14 @@ class KhatmahScreenshotTest {
 
     @Test fun garden_en() {
         val id = seed()
-        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
+        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id, onBack = {}) } }
         rule.mainClock.advanceTimeBy(2000); shot("garden_en")
     }
 
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi")
     @Test fun garden_en_full() {
         val id = seed()
-        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
+        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id, onBack = {}) } }
         rule.mainClock.advanceTimeBy(2000); shot("garden_en_full")
     }
 
@@ -78,7 +78,7 @@ class KhatmahScreenshotTest {
         val id = seed(ar = true)
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                MyApplicationTheme { GroupKhatmahDetailScreen("ar", id) {} }
+                MyApplicationTheme { GroupKhatmahDetailScreen("ar", id, onBack = {}) }
             }
         }
         rule.mainClock.advanceTimeBy(2000); shot("garden_ar_full")
@@ -87,14 +87,14 @@ class KhatmahScreenshotTest {
     @Config(qualifiers = "w412dp-h1400dp-xxhdpi")
     @Test fun friends_and_stats() {
         val id = seed()
-        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
+        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id, onBack = {}) } }
         rule.onNodeWithText("Friends").performClick(); rule.mainClock.advanceTimeBy(1500); shot("friends")
         rule.onNodeWithText("Stats").performClick(); rule.mainClock.advanceTimeBy(1500); shot("stats")
     }
 
     @Test fun juz_flow() {
         val id = seed()
-        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
+        rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id, onBack = {}) } }
         rule.mainClock.advanceTimeBy(1500)
         rule.onNodeWithText("Garden").performClick(); rule.mainClock.advanceTimeBy(800)
         rule.onNodeWithText("14").performClick(); rule.mainClock.advanceTimeBy(1200); shot("juz_none")

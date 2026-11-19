@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
 sealed class QuranUiState {
     object Loading : QuranUiState()
     data class SuccessChapters(val chapters: List<QuranChapter>) : QuranUiState()
-    data class SuccessVerses(val chapter: QuranChapter, val verses: List<QuranVerse>) : QuranUiState()
+    /** [juz] set = the reader holds only that juz (nothing before or after it). */
+    data class SuccessVerses(val chapter: QuranChapter, val verses: List<QuranVerse>, val juz: Int? = null) : QuranUiState()
     data class Error(val message: String) : QuranUiState()
 }
 
@@ -186,6 +187,33 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val chapters = cachedChapters ?: runCatching { repository.getChapters() }.getOrNull()?.also { cachedChapters = it; _allChapters.value = it }
             chapters?.firstOrNull { it.id == surah }?.let { loadSurah(it, ayah) }
+        }
+    }
+
+    /** Opens the reader on ONE juz only: its ayat across however many surahs, nothing before or after. */
+    fun openJuz(juz: Int) {
+        if (juz !in 1..30) return
+        _jumpToAyah.value = null
+        _focusAyah.value = null
+        viewModelScope.launch {
+            _uiState.value = QuranUiState.Loading
+            try {
+                chaptersJob?.join()
+                val chapters = cachedChapters ?: repository.getChapters().also { cachedChapters = it; _allChapters.value = it }
+                val (startSurah, _) = io.github.sammynashed.emran.data.JuzMap.START[juz - 1]
+                val endSurah = if (juz == 30) TOTAL_SURAHS else io.github.sammynashed.emran.data.JuzMap.START[juz].first
+                val verses = mutableListOf<QuranVerse>()
+                for (id in startSurah..endSurah) {
+                    val chap = chapters.firstOrNull { it.id == id } ?: continue
+                    repository.getSurahVerses(id).verses
+                        .filter { io.github.sammynashed.emran.data.JuzMap.juzOf(id, it.id) == juz }
+                        .forEach { verses += it.copy(chapterId = id, chapterName = chap.name) }
+                }
+                val first = chapters.first { it.id == startSurah }
+                _uiState.value = QuranUiState.SuccessVerses(first, verses, juz)
+            } catch (e: Exception) {
+                _uiState.value = QuranUiState.Error("Failed to fetch juz: ${e.message}")
+            }
         }
     }
 

@@ -64,6 +64,7 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ChecklistRtl
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -521,7 +522,7 @@ private fun GroupRow(name: String, done: Int, members: Int, ar: Boolean, onClick
 
 /** One group: Garden / Friends / Stats on a floating dock, the juz page and the completion moment. */
 @Composable
-fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) {
+fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, onOpenJuz: (Int) -> Unit = {}) {
     val ar = lang == "ar"
     val context = LocalContext.current
     val store = remember { KhatmahStore(context) }
@@ -531,6 +532,8 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
     var openJuz by rememberSaveable { mutableStateOf<Int?>(null) }
     var celebrate by remember { mutableStateOf<Int?>(null) }
     var confirmLeave by remember { mutableStateOf(false) }
+    var confirmEnd by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
     var banner by remember { mutableStateOf(pendingNews.also { pendingNews = null }) }
 
@@ -543,9 +546,26 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
     val names = group.displayNames()
     val me = current.myMemberId
     fun share() { store.shareCode(groupId)?.let { copyCode(context, it); copied = true } }
+    // Live sync while the group is open: now, every 20 s, and right after I change a juz.
+    var syncNow by remember { mutableStateOf(0) }
+    LaunchedEffect(groupId) {
+        io.github.sammynashed.emran.data.khatmah.KhatmahSync.schedule(context)
+        while (true) {
+            io.github.sammynashed.emran.data.khatmah.KhatmahSync.sync(context, groupId)?.let { c ->
+                if (c.ended) { khatmahEnded(context, c.before.name, ar); saved = null; return@let }
+                if (c.after != c.before) {
+                    saved = store.load(groupId)
+                    khatmahNews(context, c, ar, notify = false)?.let { banner = it }
+                }
+            }
+            kotlinx.coroutines.withTimeoutOrNull(20_000) { androidx.compose.runtime.snapshotFlow { syncNow }.first { it > 0 } }
+            syncNow = 0
+        }
+    }
     fun set(juz: Int, state: JuzState) {
         store.setState(groupId, juz, state, System.currentTimeMillis())
         saved = store.load(groupId); copied = false
+        syncNow++
     }
 
     PaperPage(onBack, toPaper = true) { leave, _ ->
@@ -573,7 +593,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
             ) { t ->
                 when (t) {
                     0 -> GardenTab(group, me, ar, copied, leave, onShare = { share() }, onPick = { openJuz = it }, onChoose = { choosing = true })
-                    1 -> FriendsTab(group, names, me, ar, copied, leave, onShare = { share() }, onLeave = { confirmLeave = true })
+                    1 -> FriendsTab(group, names, me, ar, copied, leave, onShare = { share() }, onLeave = { confirmLeave = true }, isOwner = store.isOwner(groupId), onEnd = { confirmEnd = true })
                     else -> StatsTab(group, me, ar, leave)
                 }
             }
@@ -614,6 +634,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
             JuzPage(
                 juz = juz, group = group, names = names, me = me, ar = ar,
                 onBack = { openJuz = null },
+                onRead = { onOpenJuz(juz) },
                 onSet = { state ->
                     set(juz, state)
                     if (state == JuzState.DONE) { openJuz = null; celebrate = juz }
@@ -638,9 +659,14 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
                     release.forEach { store.setState(groupId, it, JuzState.NONE, now) }
                     saved = store.load(groupId)
                     choosing = false
-                    // The lock only reaches friends with the new code: copy it right away and say so.
-                    share()
-                    banner = if (ar) "حُجزت أجزاؤك. تم نسخ الكود، أرسله لأصدقائك" else "Your juz are kept for you. Code copied, send it to your friends"
+                    if (store.syncKey(groupId) != null) {
+                        syncNow++  // the lock reaches friends by itself
+                        banner = if (ar) "حُجزت أجزاؤك" else "Your juz are kept for you"
+                    } else {
+                        // An old group without sync: the lock only reaches friends with the new code.
+                        share()
+                        banner = if (ar) "حُجزت أجزاؤك. تم نسخ الكود، أرسله لأصدقائك" else "Your juz are kept for you. Code copied, send it to your friends"
+                    }
                 },
             )
         }
@@ -651,11 +677,34 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
             ConfirmSheet(
                 ar = ar,
                 title = if (ar) "مغادرة «${group.name}»؟" else "Leave “${group.name}”?",
-                body = if (ar) "تُحذف المجموعة من هذا الهاتف فقط، ويبقى تقدّمها عند أصدقائك. يمكنك العودة بلصق الكود من جديد." else "It is removed from this phone only. Your friends keep their garden, and you can come back by pasting the code again.",
+                body = if (ar) "ينسحب منها، ويُفكّ حجز أجزائك التي تقرؤها. الأجزاء التي أتممتها تبقى باسمك عند أصدقائك." else "You leave. The juz you are reading are released for others; the juz you finished stay in the garden with your name.",
                 confirm = if (ar) "مغادرة" else "Leave",
                 cancel = if (ar) "إلغاء" else "Cancel",
-                onConfirm = { store.delete(groupId); confirmLeave = false; leave() },
+                onConfirm = {
+                    confirmLeave = false
+                    scope.launch {
+                        if (io.github.sammynashed.emran.data.khatmah.KhatmahSync.leave(context, groupId)) leave()
+                        else banner = if (ar) "لا يوجد اتصال. حاول مرة أخرى" else "No connection. Try again"
+                    }
+                },
                 onDismiss = { confirmLeave = false },
+            )
+        }
+        if (confirmEnd) {
+            ConfirmSheet(
+                ar = ar,
+                title = if (ar) "إنهاء «${group.name}» للجميع؟" else "End “${group.name}” for everyone?",
+                body = if (ar) "تُحذف المجموعة وتقدّمها من عند كل الأصدقاء، ولا يمكن التراجع." else "The group and everyone's progress are deleted, for everyone. This cannot be undone.",
+                confirm = if (ar) "إنهاء للجميع" else "End for everyone",
+                cancel = if (ar) "إلغاء" else "Cancel",
+                onConfirm = {
+                    confirmEnd = false
+                    scope.launch {
+                        if (io.github.sammynashed.emran.data.khatmah.KhatmahSync.end(context, groupId)) leave()
+                        else banner = if (ar) "تعذّر الإنهاء. تأكّد من الاتصال" else "Couldn't end it. Check the connection"
+                    }
+                },
+                onDismiss = { confirmEnd = false },
             )
         }
     }
@@ -863,7 +912,7 @@ private fun MeadowPlant(juz: Int, state: JuzState, avatar: Int?, scale: Float, w
 
 /** Friends: invite, and every member with what they finished and what they're reading. One screen. */
 @Composable
-private fun FriendsTab(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, copied: Boolean, onBack: () -> Unit, onShare: () -> Unit, onLeave: () -> Unit) {
+private fun FriendsTab(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, copied: Boolean, onBack: () -> Unit, onShare: () -> Unit, onLeave: () -> Unit, isOwner: Boolean = false, onEnd: () -> Unit = {}) {
     val room = dockRoom()
     Box(Modifier.fillMaxSize()) {
         Painting(R.drawable.khatmah_garden_bg, veil = 0.72f, bias = 0.4f)
@@ -882,14 +931,14 @@ private fun FriendsTab(group: GroupKhatmah, names: Map<String, String>, me: Stri
                                 Text(if (ar) "ادعُ أصدقاءك" else "Invite friends", color = Garden.ink, fontSize = 22.sp, fontFamily = display(ar))
                                 Text(
                                     if (copied) (if (ar) "تم نسخ الكود، أرسله لهم" else "Code copied, send it to them")
-                                    else (if (ar) "الكود يحمل آخر تقدّم للحديقة" else "The code carries the garden's latest progress"),
+                                    else (if (ar) "أرسله لمن تريد دعوته، مرة واحدة فقط" else "Send it once to invite someone"),
                                     color = Garden.inkSoft, fontSize = 14.sp,
                                 )
                             }
                         }
                         Spacer(Modifier.height(16.dp))
                         GardenButton(
-                            if (copied) (if (ar) "تم النسخ" else "Copied") else (if (ar) "نسخ كود المجموعة" else "Copy group code"),
+                            if (copied) (if (ar) "تم النسخ" else "Copied") else (if (ar) "نسخ كود الدعوة" else "Copy invite code"),
                             onClick = onShare, icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -957,6 +1006,13 @@ private fun FriendsTab(group: GroupKhatmah, names: Map<String, String>, me: Stri
                         if (ar) "مغادرة المجموعة" else "Leave this group",
                         color = Garden.warn, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onLeave).padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
+                if (isOwner) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (ar) "إنهاء المجموعة للجميع" else "End this group for everyone",
+                        color = Garden.warn, fontSize = 14.sp,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onEnd).padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
             }
@@ -1105,7 +1161,7 @@ private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> U
 
 /** One juz, one screen: the plant in its halo, where it stands, the one action, and its history. */
 @Composable
-private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit, onSet: (JuzState) -> Unit) {
+private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit, onRead: () -> Unit, onSet: (JuzState) -> Unit) {
     BackHandler(onBack = onBack)
     val mark = group.marks[juz]
     val state = group.state(juz)
@@ -1187,6 +1243,12 @@ private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, m
                     }
                     JuzState.DONE -> GardenButton(if (ar) "لم يكتمل بعد" else "Mark as not finished", onClick = { onSet(JuzState.NONE) }, primary = false, modifier = Modifier.fillMaxWidth())
                 }
+                // Straight into the muṣḥaf at this juz's first ayah.
+                Spacer(Modifier.height(10.dp))
+                GardenButton(
+                    if (ar) "افتح الجزء $juz في المصحف" else "Open juz $juz in the muṣḥaf",
+                    onClick = onRead, primary = false, icon = Icons.AutoMirrored.Outlined.MenuBook, modifier = Modifier.fillMaxWidth(),
+                )
                 if (mark != null) {
                     Spacer(Modifier.height(16.dp))
                     GlassCard {
@@ -1719,6 +1781,19 @@ private fun JuzPickerSheet(group: GroupKhatmah, names: Map<String, String>, me: 
 
 /** News that arrived with a friend's code, shown once when the garden opens. */
 private var pendingNews: String? = null
+
+/** The creator ended the group for everyone: tell me once. */
+internal fun khatmahEnded(context: Context, name: String, ar: Boolean) {
+    KhatmahNotify.post(context, name, listOf(if (ar) "أنهى صاحب المجموعة الختمة للجميع" else "The creator ended this group for everyone"), ar)
+}
+
+/** A sync brought friends' progress in: tell me (notification) and return the banner line, or null if nothing new. */
+internal fun khatmahNews(context: Context, change: io.github.sammynashed.emran.data.khatmah.KhatmahSync.Change, ar: Boolean, notify: Boolean = true): String? {
+    val lines = newsBetween(change.before, change.after, change.me, ar)
+    if (lines.isEmpty()) return null
+    if (notify) KhatmahNotify.post(context, change.after.name, lines, ar)
+    return if (lines.size == 1) lines.first() else lines.first() + (if (ar) " وغيره" else " and more")
+}
 
 /** "Ahmad finished juz 1, 2, 3", per friend: what friends finished in [after] that wasn't finished in [before]. */
 private fun newsBetween(before: GroupKhatmah?, after: GroupKhatmah, me: String?, ar: Boolean): List<String> {

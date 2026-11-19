@@ -40,6 +40,7 @@ class KhatmahStore(context: Context) {
         val me = Member(randomId(Member.ID_LENGTH), myName.trim(), avatar)
         val group = GroupKhatmah(groupId, name.trim()).withMember(me)
         save(group, myMemberId = me.id)
+        prefs.edit().putString(KEY_SYNC + groupId, KhatmahSync.newKey()).putBoolean(KEY_OWNER + groupId, true).apply()
         return SavedGroup(group, me.id)
     }
 
@@ -60,6 +61,8 @@ class KhatmahStore(context: Context) {
             myId = me.id
         }
         save(result, myMemberId = myId)
+        // The invite's sync key: from then on the group updates itself (KhatmahSync).
+        KhatmahSync.keyOf(code)?.let { k -> if (syncKey(result.id) == null) prefs.edit().putString(KEY_SYNC + result.id, k).apply() }
         SavedGroup(result, myId)
     }
 
@@ -86,12 +89,33 @@ class KhatmahStore(context: Context) {
         prefs.edit()
             .remove(KEY_GROUP + groupId)
             .remove(KEY_ME + groupId)
+            .remove(KEY_SYNC + groupId).remove(KEY_WRITE + groupId).remove(KEY_UP + groupId).remove(KEY_OWNER + groupId)
             .putString(KEY_INDEX, ids.joinToString(","))
             .apply()
     }
 
-    /** Current share code for a group, to copy to friends. */
-    fun shareCode(groupId: String): String? = prefs.getString(KEY_GROUP + groupId, null)
+    /** The invite for a group, to copy to friends: the code plus its sync key after '#'. */
+    fun shareCode(groupId: String): String? = prefs.getString(KEY_GROUP + groupId, null)?.let { c ->
+        syncKey(groupId)?.let { "$c#$it" } ?: c
+    }
+
+    /** True for the group I created: only I can end it for everyone. */
+    fun isOwner(groupId: String): Boolean = prefs.getBoolean(KEY_OWNER + groupId, false)
+
+    /** The group's sync key (null for groups made before sync, which still work by pasting codes). */
+    fun syncKey(groupId: String): String? = prefs.getString(KEY_SYNC + groupId, null)
+
+    /** My secret for writing my own copy on the sync server; made once per group. */
+    fun writeSecret(groupId: String): String = prefs.getString(KEY_WRITE + groupId, null) ?: KhatmahSync.newKey().also {
+        prefs.edit().putString(KEY_WRITE + groupId, it).apply()
+    }
+
+    /** What I last uploaded for a group (its code), so an unchanged group is not sent again. */
+    fun lastUpload(groupId: String): String? = prefs.getString(KEY_UP + groupId, null)
+    fun setLastUpload(groupId: String, code: String) { prefs.edit().putString(KEY_UP + groupId, code).apply() }
+
+    /** Saves a group merged from friends' copies, keeping who I am. */
+    fun replace(group: GroupKhatmah) { save(group, myMemberId = prefs.getString(KEY_ME + group.id, null)) }
 
     private fun save(group: GroupKhatmah, myMemberId: String?) {
         val ids = prefs.getString(KEY_INDEX, "").orEmpty().split(',').filter { it.isNotBlank() }.toMutableSet()
@@ -118,6 +142,10 @@ class KhatmahStore(context: Context) {
         const val KEY_INDEX = "index"
         const val KEY_GROUP = "group_"
         const val KEY_ME = "me_"
+        const val KEY_SYNC = "sync_"
+        const val KEY_WRITE = "write_"
+        const val KEY_UP = "up_"
+        const val KEY_OWNER = "owner_"
         // Same alphabet as member ids, minus look-alikes, so a group id reads well too.
         const val ID_CHARS = Member.ID_ALPHABET
     }
