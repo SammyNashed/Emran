@@ -32,7 +32,6 @@ import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.sammynashed.emran.ui.screens.CardMotion
 import io.github.sammynashed.emran.ui.screens.DhikrLook
-import io.github.sammynashed.emran.ui.screens.ISLAND_PILL
 import io.github.sammynashed.emran.ui.screens.FloatingDhikrCard
 import io.github.sammynashed.emran.ui.screens.FloatingDismissTarget
 import kotlin.math.hypot
@@ -96,14 +95,9 @@ object FloatingDhikrOverlay {
             FloatingDhikr.ACCENTS[FloatingDhikr.accentIndex(ctx)].argb?.let { androidx.compose.ui.graphics.Color(it) },
             FloatingDhikr.TEXT_SCALES[FloatingDhikr.textSizeIndex(ctx)],
         )
-        // Classic and Mushaf glide in from the screen edge; Island and Minimal appear in place (the card itself grows or fades).
+        // Classic and Mushaf glide in from the screen edge; Minimal appears in place (the card itself fades).
         val slides = look.style == FloatingDhikr.Style.CLASSIC || look.style == FloatingDhikr.Style.MUSHAF
-        val island = look.style == FloatingDhikr.Style.ISLAND
-        // The Island lives at the camera whatever the "where it appears" setting says.
-        val bottom = FloatingDhikr.atBottom(ctx) && !island
-        /** The Island starts as a pill (not draggable, only tappable); a tap expands it, and then it is a card. */
-        var expanded = !island
-        var pillCenterX = 0
+        val bottom = FloatingDhikr.atBottom(ctx)
 
         // Shared with the Compose card: entrance/exit progress, how "held" it is, how close to the X.
         val motion = CardMotion(
@@ -137,7 +131,7 @@ object FloatingDhikrOverlay {
             val compose = ComposeView(ctx).apply {
                 setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
                 setContent {
-                    FloatingDhikrCard(dhikr = dhikr, lang = lang, motion = motion, widthPx = cardW, onTap = { if (expanded) openApp() else expand() }, look = look)
+                    FloatingDhikrCard(dhikr = dhikr, lang = lang, motion = motion, widthPx = cardW, onTap = { openApp() }, look = look)
                 }
             }
             frame = DragFrame(ctx).apply { addView(compose) }
@@ -157,11 +151,6 @@ object FloatingDhikrOverlay {
                 windowAnimations = 0
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
-            if (island) {
-                // The visual window is full card size from the start (so it can morph smoothly) but lets every touch fall through
-                // while it is a pill; a tiny invisible window over just the pill ([catcher]) takes the tap.
-                cardParams.flags = cardParams.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            }
             frame.alpha = 0f   // invisible until it has been measured and parked above the screen: no flash
             wm.addView(frame, cardParams)
             shownAt = System.currentTimeMillis()
@@ -179,34 +168,15 @@ object FloatingDhikrOverlay {
         private fun slideIn(h: Int) {
             val rest = when {
                 bottom -> dm.heightPixels - h - dp(104f)
-                look.style == FloatingDhikr.Style.ISLAND -> {
-                    // The status bar is the system's: its window sits above every app overlay and takes the touches. So the pill
-                    // hangs just below it, tappable.
-                    statusBar() + dp(4f) - dp(14f)     // minus the card's 14 dp margin inside its window
-                }
                 else -> restY
             }
             restY = rest
-            if (island) {
-                val w = dm.widthPixels
-                val cut = if (Build.VERSION.SDK_INT >= 28) frame.rootWindowInsets?.displayCutout?.boundingRectTop else null
-                pillCenterX = when (FloatingDhikr.islandAlign(ctx)) {
-                    "left" -> dp(20f) + dp(56f)
-                    "right" -> w - dp(20f) - dp(56f)
-                    "center" -> w / 2
-                    else -> if (cut != null && !cut.isEmpty) cut.centerX() else w / 2          // auto: under the camera
-                }
-                cardParams.x = (w - winW) / 2
-                motion.anchor.floatValue = ((pillCenterX - cardParams.x).toFloat() / winW).coerceIn(0.12f, 0.88f)
-                runCatching { wm.updateViewLayout(frame, cardParams) }
-                addCatcher()
-            }
             shownAt = System.currentTimeMillis()
             if (!slides) {                      // the card itself does the entrance
                 cardParams.y = rest
                 runCatching { wm.updateViewLayout(frame, cardParams) }
                 frame.alpha = 1f
-                animate(motion.appear.floatValue, if (island) ISLAND_PILL else 1f, if (island) 700 else 900) { motion.appear.floatValue = it }
+                animate(motion.appear.floatValue, 1f, 900) { motion.appear.floatValue = it }
                 return
             }
             val from = if (bottom) dm.heightPixels + dp(12f) else -(h + dp(12f))
@@ -221,39 +191,6 @@ object FloatingDhikrOverlay {
             }
         }
 
-        /** The tap on the pill: the window grows to card size, the pill stretches open, the countdown starts fresh. */
-        fun expand() {
-            if (expanded || closed) return
-            expanded = true
-            frame.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-            removeCatcher()
-            cardParams.flags = cardParams.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
-            runCatching { wm.updateViewLayout(frame, cardParams) }
-            shownAt = System.currentTimeMillis() - 900; pausedFor = 0; holdStart = 0
-            animate(motion.appear.floatValue, 1f, 750) { motion.appear.floatValue = it }
-        }
-
-        // ── the Island's tap target: a transparent window exactly over the pill ──
-        var catcher: View? = null
-        fun addCatcher() {
-            if (catcher != null) return
-            val v = View(ctx).apply {
-                setOnClickListener { expand() }
-                setOnLongClickListener { performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); close(animated = true); true }
-            }
-            val p = WindowManager.LayoutParams(
-                dp(112f), dp(34f), overlayType,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT,
-            ).apply {
-                gravity = Gravity.TOP or Gravity.START
-                x = (pillCenterX - dp(112f) / 2).coerceIn(0, maxOf(0, dm.widthPixels - dp(112f))); y = restY + dp(14f); windowAnimations = 0
-            }
-            runCatching { wm.addView(v, p); catcher = v }
-        }
-        fun removeCatcher() { catcher?.let { v -> runCatching { wm.removeView(v) } }; catcher = null }
-
         private val tick = object : Runnable {
             override fun run() {
                 if (closed) return
@@ -262,11 +199,6 @@ object FloatingDhikrOverlay {
                 else if (holdStart != 0L) { pausedFor += System.currentTimeMillis() - holdStart; holdStart = 0L }
                 val elapsed = System.currentTimeMillis() - shownAt - pausedFor - (if (holdStart != 0L) System.currentTimeMillis() - holdStart else 0L)
                 motion.remaining.floatValue = (1f - (elapsed - 900f) / showMs).coerceIn(0f, 1f)
-                if (!expanded) {
-                    // The pill has no countdown: it waits until it is tapped (long-press dismisses it). The timer starts on the tap.
-                    main.postDelayed(this, 250)
-                    return
-                }
                 if (!held && elapsed > showMs + 900) close(animated = true) else main.postDelayed(this, 32)
             }
         }
@@ -385,7 +317,6 @@ object FloatingDhikrOverlay {
             if (closed) return
             closed = true
             main.removeCallbacks(tick)
-            removeCatcher()
             val finish = {
                 hideTarget()
                 runCatching { wm.removeView(frame) }
@@ -425,7 +356,6 @@ object FloatingDhikrOverlay {
             private val longPress = Runnable { if (touching && !dragging) { dragging = true; onDragStart() } }
 
             override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
-                if (!expanded) return false          // the pill is only tappable, never draggable
                 when (ev.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         touching = true; dragging = false

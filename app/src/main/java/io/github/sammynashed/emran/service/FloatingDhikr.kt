@@ -100,10 +100,9 @@ object FloatingDhikr {
     fun setSelected(c: Context, ids: Set<String>) { prefs(c).edit().putStringSet("float_dhikr_ids", ids).apply() }
 
     // ── how the card looks ───────────────────────────────────────────
-    /** The card's look. Each has its own entrance: Classic glides down, Island grows out of a pill, Mushaf unfolds, Minimal fades. */
+    /** The card's look. Each has its own entrance: Classic glides down, Mushaf unfolds, Minimal fades. */
     enum class Style(val id: String, val ar: String, val en: String, val descAr: String, val descEn: String) {
         CLASSIC("classic", "كلاسيكي", "Classic", "بطاقة داكنة بأعمدة عِمران، تنزل من الأعلى", "Dark tile with Emran's pillars, glides down from the top"),
-        ISLAND("island", "جزيرة", "Island", "كبسولة سوداء تنمو وتتّسع ثم تنكمش", "A black pill that grows open, then shrinks away"),
         MUSHAF("mushaf", "مصحف", "Mushaf", "ورقة بلون الورق القديم وحبر داكن", "Warm paper and dark ink, like a Mushaf page"),
         MINIMAL("minimal", "بسيط", "Minimal", "النص فقط، يظهر ويخفت بهدوء", "Just the text, fading in and out");
     }
@@ -120,15 +119,13 @@ object FloatingDhikr {
     )
     val TEXT_SCALES = listOf(0.9f, 1f, 1.15f)
 
+    /** A phone that picked the removed Island look falls back to Classic. */
     fun style(c: Context): Style = Style.values().firstOrNull { it.id == prefs(c).getString("float_dhikr_style", null) } ?: Style.CLASSIC
     fun setStyle(c: Context, s: Style) { prefs(c).edit().putString("float_dhikr_style", s.id).apply() }
     fun accentIndex(c: Context) = ACCENTS.indexOfFirst { it.id == prefs(c).getString("float_dhikr_accent", null) }.coerceAtLeast(0)
     fun setAccent(c: Context, i: Int) { prefs(c).edit().putString("float_dhikr_accent", ACCENTS[i].id).apply() }
     fun textSizeIndex(c: Context) = prefs(c).getInt("float_dhikr_size", 1).coerceIn(0, TEXT_SCALES.lastIndex)
     fun setTextSize(c: Context, i: Int) { prefs(c).edit().putInt("float_dhikr_size", i).apply() }
-    /** Where the Island pill hangs: "auto" (under the camera cutout), "left", "center" or "right". */
-    fun islandAlign(c: Context): String = prefs(c).getString("float_dhikr_island_align", "auto")?.takeIf { it in listOf("auto", "left", "center", "right") } ?: "auto"
-    fun setIslandAlign(c: Context, v: String) { prefs(c).edit().putString("float_dhikr_island_align", v).apply() }
     fun atBottom(c: Context) = prefs(c).getBoolean("float_dhikr_bottom", false)
     fun setAtBottom(c: Context, b: Boolean) { prefs(c).edit().putBoolean("float_dhikr_bottom", b).apply() }
 

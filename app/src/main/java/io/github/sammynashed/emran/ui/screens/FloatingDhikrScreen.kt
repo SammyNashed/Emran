@@ -137,7 +137,6 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
     var accentI by remember { mutableStateOf(FloatingDhikr.accentIndex(context)) }
     var sizeI by remember { mutableStateOf(FloatingDhikr.textSizeIndex(context)) }
     var bottom by remember { mutableStateOf(FloatingDhikr.atBottom(context)) }
-    var islandAlign by remember { mutableStateOf(FloatingDhikr.islandAlign(context)) }
     var showStyle by remember { mutableStateOf(false) }
     var showAccent by remember { mutableStateOf(false) }
     val look = DhikrLook(style, FloatingDhikr.ACCENTS[accentI].argb?.let { androidx.compose.ui.graphics.Color(it) }, FloatingDhikr.TEXT_SCALES[sizeI])
@@ -215,24 +214,6 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                         },
                     )
                     GlassDivider()
-                    if (style == FloatingDhikr.Style.ISLAND) {
-                        // The pill hangs under the status bar; phones put the camera in different places, so the spot is yours to set.
-                        SettingsRow(
-                            icon = Icons.Default.Schedule, minHeight = 50.dp, title = if (ar) "مكان الكبسولة" else "Pill position",
-                            onClick = null,
-                            trailing = {
-                                GlassSegmented(
-                                    options = listOf(
-                                        "auto" to (if (ar) "تلقائي" else "Auto"), "left" to (if (ar) "يسار" else "Left"),
-                                        "center" to (if (ar) "وسط" else "Center"), "right" to (if (ar) "يمين" else "Right"),
-                                    ).let { if (ar) it.reversed() else it },
-                                    selectedKey = islandAlign,
-                                    onSelect = { islandAlign = it; FloatingDhikr.setIslandAlign(context, it) },
-                                    modifier = Modifier.width(260.dp),
-                                )
-                            },
-                        )
-                    } else {
                     SettingsRow(
                             icon = Icons.Default.Schedule, minHeight = 50.dp, title = if (ar) "مكان الظهور" else "Where it appears",
                             onClick = null,
@@ -246,7 +227,6 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                                 )
                             },
                         )
-                    }
                 }
 
                 Spacer(Modifier.height(Space.md))

@@ -85,12 +85,7 @@ class CardMotion(
     val toX: MutableFloatState,
     val remaining: MutableFloatState,
     val leaving: MutableState<Boolean>,
-    /** Where the Island's pill sits across the card's width (0 left .. 1 right); 0.5 = centred. */
-    val anchor: MutableFloatState = androidx.compose.runtime.mutableFloatStateOf(0.5f),
 )
-
-/** Where the Island's [CardMotion.appear] rests while it is only a pill; tapping it carries `appear` on to 1 (expanded). */
-const val ISLAND_PILL = 0.2f
 
 /** How the card is dressed: its style, an accent colour (null = the style's own), and a text-size multiplier. */
 class DhikrLook(val style: FloatingDhikr.Style = FloatingDhikr.Style.CLASSIC, val accent: Color? = null, val scale: Float = 1f)
@@ -111,27 +106,8 @@ private val GOLD = Color(0xFFB8975A)
 private val PAPER_SHAPE = RoundedCornerShape(16.dp)
 
 /**
- * The Island: a pill ([pillW] x [pillH], scaled by [pop]) at the top centre that stretches WIDE first ([ew]) and then TALL
- * ([eh]) until it fills the card; the corners stay very round, like the real thing.
- */
-private class IslandShape(val ew: Float, val eh: Float, val pop: Float, val pillW: Float, val pillH: Float, val radius: Float, val anchor: Float) : Shape {
-    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
-        // The pop starts small and overshoots a little: it grows out of its own centre, never outside its box.
-        val sc = mix(0.35f, 1f, pop.coerceIn(0f, 1.2f))
-        val pw = minOf(pillW * sc, size.width); val ph = minOf(pillH * sc, size.height)
-        val pillLeft = (anchor * size.width - pw / 2f).coerceIn(0f, maxOf(0f, size.width - pw))
-        val pillTop = (pillH - ph) / 2f
-        val left = mix(pillLeft, 0f, ew).coerceIn(0f, size.width)
-        val right = mix(pillLeft + pw, size.width, ew).coerceIn(left, size.width)
-        val top = mix(pillTop, 0f, eh).coerceIn(0f, size.height)
-        val bottom = mix(pillTop + ph, size.height, eh).coerceIn(top, size.height)
-        return Outline.Rounded(RoundRect(Rect(left, top, right, bottom), CornerRadius(minOf(radius, (bottom - top) / 2f))))
-    }
-}
-
-/**
- * The floating card in one of four looks ([DhikrLook]), all calm: Classic is Emran's dark tile with its five pillars
- * rising; Island grows out of a black pill; Mushaf unfolds like a page; Minimal is only text. Whatever the look, the
+ * The floating card in one of three looks ([DhikrLook]), all calm: Classic is Emran's dark tile with its five pillars
+ * rising; Mushaf unfolds like a page; Minimal is only text. Whatever the look, the
  * entrance and exit are driven by [CardMotion.appear] (0 gone, 1 shown), so the exit is the entrance played backwards.
  */
 @Composable
@@ -152,19 +128,13 @@ fun FloatingDhikrCard(
     val style = look.style
     val k = look.scale
     val leaving = motion.leaving.value
-    val island = style == FloatingDhikr.Style.ISLAND
     val paper = style == FloatingDhikr.Style.MUSHAF
     val minimal = style == FloatingDhikr.Style.MINIMAL
     val cardIn = when {
         leaving -> easeOut(seg(a, 0f, 1f))
         else -> easeBack(seg(a, 0f, 0.55f))
     }
-    // The Island's own timeline: pop (0 to .16), a beat as a tiny pill, stretch wide, then tall, then the content.
-    val iPop = if (leaving) easeOut(seg(a, 0f, ISLAND_PILL)) else springy(seg(a, 0f, ISLAND_PILL), 1.7f).coerceAtLeast(0f)
-    val iW = if (leaving) easeOut(seg(a, 0.26f, 0.7f)) else springy(seg(a, 0.26f, 0.7f), 1.9f)
-    val iH = if (leaving) easeOut(seg(a, 0.34f, 0.8f)) else springy(seg(a, 0.34f, 0.8f), 1.7f)
-    val textIn = if (island) easeOut(seg(a, 0.58f, 0.92f)) else easeOut(seg(a, 0.42f, 0.85f))
-    val compactIn = if (island) 1f - seg(a, 0.3f, 0.5f) else 0f
+    val textIn = easeOut(seg(a, 0.42f, 0.85f))
     val sweep = seg(a, 0.5f, 1f)
 
     val ink = if (paper) PAPER_INK else Color.White
@@ -184,8 +154,6 @@ fun FloatingDhikrCard(
     val glow by breathe.animateFloat(
         0.22f, 0.42f, infiniteRepeatable(tween(2800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "glow",
     )
-    val pillW = with(density) { 112.dp.toPx() }
-    val pillH = with(density) { 34.dp.toPx() }
     val clickable = Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onTap)
     val widthDp = with(density) { widthPx.toDp() }
 
@@ -215,20 +183,6 @@ fun FloatingDhikrCard(
                     )
                 }
             }
-            .then(clickable)
-
-        FloatingDhikr.Style.ISLAND -> Modifier
-            .width(widthDp)
-            .graphicsLayer {
-                val s = (1f + 0.03f * held) * (1f - 0.5f * toX)
-                scaleX = s; scaleY = s
-                transformOrigin = TransformOrigin(0.5f, 0f)
-                alpha = seg(a, 0f, 0.07f) * (1f - 0.35f * toX)
-                translationY = -(1f - iPop.coerceIn(0f, 1f)) * 20.dp.toPx()       // drops in from under the status bar
-                shape = IslandShape(iW, iH, iPop, pillW, pillH, 44.dp.toPx(), motion.anchor.floatValue)
-                clip = true                     // pure black, no glow and no shadow: it should melt into the camera
-            }
-            .background(Color.Black)
             .then(clickable)
 
         FloatingDhikr.Style.MUSHAF -> Modifier
@@ -269,38 +223,8 @@ fun FloatingDhikrCard(
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Box(modifier.fillMaxWidth().padding(14.dp), contentAlignment = Alignment.TopCenter) {
             Box(container) {
-                if (island) {
-                    // The tiny live state: Emran's mark on the left, a pulsing dot on the right.
-                    Box(
-                        Modifier.width(112.dp).height(34.dp)
-                            // Centred exactly where the pill's shape is (absolute coordinates, like the shape; no RTL mirroring).
-                            .layout { m, c ->
-                                val p = m.measure(c)
-                                val x = (motion.anchor.floatValue * c.maxWidth - p.width / 2f).roundToInt().coerceIn(0, maxOf(0, c.maxWidth - p.width))
-                                layout(c.maxWidth, p.height) { p.place(x, 0) }
-                            }
-                            .graphicsLayer { alpha = compactIn * seg(a, 0.05f, 0.2f) }
-                            .padding(horizontal = 11.dp),
-                    ) {
-                        Canvas(Modifier.size(20.dp).align(Alignment.CenterStart)) { drawEmranMark(center, size.minDimension) { 1f } }
-                        Canvas(Modifier.size(12.dp).align(Alignment.CenterEnd)) {
-                            drawCircle((accent ?: EmranOrange).copy(alpha = 0.55f + glow), radius = size.minDimension * (0.28f + 0.5f * glow))
-                        }
-                    }
-                }
                 Column(
                     Modifier.fillMaxWidth()
-                        .graphicsLayer {
-                            if (island) {
-                                alpha = textIn
-                                val sc = mix(0.88f, 1f, textIn); scaleX = sc; scaleY = sc
-                                transformOrigin = TransformOrigin(0.5f, 0f)
-                                if (android.os.Build.VERSION.SDK_INT >= 31 && textIn < 0.99f) {
-                                    val r = (1f - textIn) * 14.dp.toPx()
-                                    if (r > 0.5f) renderEffect = androidx.compose.ui.graphics.BlurEffect(r, r)
-                                }
-                            }
-                        }
                         .padding(start = 16.dp, end = 18.dp, top = if (minimal) 22.dp else 14.dp, bottom = 12.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -319,7 +243,7 @@ fun FloatingDhikrCard(
                             }
                             Spacer(Modifier.width(14.dp))
                         }
-                        Column(Modifier.weight(1f).graphicsLayer { if (!island) alpha = textIn; translationY = (1f - textIn) * 8.dp.toPx() }) {
+                        Column(Modifier.weight(1f).graphicsLayer { alpha = textIn; translationY = (1f - textIn) * 8.dp.toPx() }) {
                             Text(
                                 if (ar) "عِمران · ذِكْر" else "Emran · Dhikr",
                                 color = inkSoft, fontSize = (11 * k).sp, fontWeight = FontWeight.Medium,
@@ -391,10 +315,8 @@ fun FloatingDismissTarget(shown: Boolean, hot: Float) {
 @Composable
 fun FloatingDhikrPreview(dhikr: FloatingDhikr.Dhikr, lang: String, seconds: Int, widthPx: Int, look: DhikrLook = DhikrLook()) {
     val loop = rememberInfiniteTransition(label = "preview")
-    val island = look.style == FloatingDhikr.Style.ISLAND
-    // Island: pops in as a pill, waits, is "tapped" and expands, stays, then shrinks away. The others: in, shown, out.
-    val popMs = 450f; val pillMs = 1500f; val growMs = 750f; val outMs = 520f; val restMs = 900f
-    val showEnd = if (island) popMs + pillMs + growMs + seconds * 1000f else 900f + seconds * 1000f
+    val outMs = 520f; val restMs = 900f
+    val showEnd = 900f + seconds * 1000f
     val total = (showEnd + outMs + restMs).toInt()
     val t by loop.animateFloat(0f, total.toFloat(), infiniteRepeatable(tween(total, easing = LinearEasing)), label = "t")
     val motion = remember {
@@ -405,21 +327,13 @@ fun FloatingDhikrPreview(dhikr: FloatingDhikr.Dhikr, lang: String, seconds: Int,
         )
     }
     motion.leaving.value = t > showEnd
-    motion.appear.floatValue = if (island) when {
-        t < popMs -> ISLAND_PILL * FastOutSlowInEasing.transform(t / popMs)
-        t < popMs + pillMs -> ISLAND_PILL
-        t < popMs + pillMs + growMs -> ISLAND_PILL + (1f - ISLAND_PILL) * FastOutSlowInEasing.transform((t - popMs - pillMs) / growMs)
-        t < showEnd -> 1f
-        t < showEnd + outMs -> 1f - (t - showEnd) / outMs
-        else -> 0f
-    } else when {
+    motion.appear.floatValue = when {
         t < 900f -> FastOutSlowInEasing.transform(t / 900f)
         t < showEnd -> 1f
         t < showEnd + outMs -> 1f - (t - showEnd) / outMs
         else -> 0f
     }
-    motion.remaining.floatValue = if (island) (1f - (t - popMs - pillMs - growMs) / (seconds * 1000f)).coerceIn(0f, 1f)
-    else (1f - (t - 900f) / (seconds * 1000f)).coerceIn(0f, 1f)
+    motion.remaining.floatValue = (1f - (t - 900f) / (seconds * 1000f)).coerceIn(0f, 1f)
     FloatingDhikrCard(dhikr, lang, motion, widthPx, onTap = {}, look = look)
 }
 
@@ -432,7 +346,7 @@ fun FloatingDhikrMock(dhikr: FloatingDhikr.Dhikr, lang: String, look: DhikrLook,
     val density = LocalDensity.current
     val motion = remember {
         CardMotion(
-            androidx.compose.runtime.mutableFloatStateOf(if (look.style == FloatingDhikr.Style.ISLAND) ISLAND_PILL else 1f), androidx.compose.runtime.mutableFloatStateOf(0f),
+            androidx.compose.runtime.mutableFloatStateOf(1f), androidx.compose.runtime.mutableFloatStateOf(0f),
             androidx.compose.runtime.mutableFloatStateOf(0f), androidx.compose.runtime.mutableFloatStateOf(0.62f),
             androidx.compose.runtime.mutableStateOf(false),
         )
