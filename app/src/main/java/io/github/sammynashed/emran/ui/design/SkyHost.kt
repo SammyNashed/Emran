@@ -169,10 +169,11 @@ fun SkyHost(
     // Status-bar and gesture-bar icons must stay readable on a bright sky.
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
+    val paperScreens = PaperBars.requests // read here so a paper screen opening or closing recomposes this
     SideEffect {
         val window = activity?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        val light = if (showSky) sky.darkInk > 0.5f else fallbackLightBars
+        val light = if (paperScreens > 0) true else if (showSky) sky.darkInk > 0.5f else fallbackLightBars
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
     }
@@ -241,4 +242,12 @@ fun SkyHost(
             content()
         }
     }
+}
+
+/**
+ * Screens painted on light paper (the group khatmah garden) ask for dark status-bar icons while they are open,
+ * whatever the sky is doing. A count, so two paper screens on the back stack don't undo each other.
+ */
+object PaperBars {
+    var requests by androidx.compose.runtime.mutableIntStateOf(0)
 }
