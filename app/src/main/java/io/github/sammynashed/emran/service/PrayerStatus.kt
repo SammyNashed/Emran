@@ -152,6 +152,9 @@ object PrayerStatus {
             .setContentText(sub)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // Its own group: Android bundles an app's ungrouped notifications (adhan, adhkar) together,
+            // and the live times must never fold into that stack.
+            .setGroup("emran_prayer_status").setSortKey("0")
             .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false).setPriority(NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open)
             // A swipe puts it straight back (Android lets people clear "ongoing" notifications now); only the switch removes it.
