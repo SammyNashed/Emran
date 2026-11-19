@@ -72,6 +72,15 @@ class KhatmahStore(context: Context) {
         return SavedGroup(updated, me)
     }
 
+    /** Sets [juz] to [state] as me (start reading, finish, or clear). Null if I am not in the group. */
+    fun setState(groupId: String, juz: Int, state: JuzState, now: Long): SavedGroup? {
+        val saved = load(groupId) ?: return null
+        val me = saved.myMemberId ?: return null
+        val updated = saved.group.withState(juz, state, me, now)
+        save(updated, myMemberId = me)
+        return SavedGroup(updated, me)
+    }
+
     fun delete(groupId: String) {
         val ids = prefs.getString(KEY_INDEX, "").orEmpty().split(',').filter { it.isNotBlank() && it != groupId }
         prefs.edit()

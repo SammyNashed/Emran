@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Movie
+import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -333,6 +334,8 @@ fun QuranHomePage(
                     Triple(Icons.Outlined.GraphicEq, if (ar) "القرّاء" else "Reciters", onOpenReciters),
                     Triple(Icons.Outlined.BookmarkBorder, if (ar) "المحفوظات" else "Saved", onOpenSaved),
                     Triple(androidx.compose.material.icons.Icons.Outlined.Movie, if (ar) "فيديو" else "Video", onMakeVideo),
+                    // Group khatmah: friends finish the Qur'an together, a juz each (its own garden screens).
+                    Triple(androidx.compose.material.icons.Icons.Outlined.LocalFlorist, if (ar) "الختمة" else "Khatmah", onOpenGroupKhatmah),
                 )
                 GlassPanel(Modifier.fillMaxWidth(), cornerRadius = Radius.row, tint = 0.9f, lens = false) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp)) {
@@ -356,21 +359,6 @@ fun QuranHomePage(
                                 Text(label, color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
                             }
                         }
-                    }
-                }
-
-                // Group khatmah: friends tick juz together, shared by copy-paste code. Opens its own screens.
-                GlassPanel(Modifier.fillMaxWidth().clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenGroupKhatmah() }, cornerRadius = Radius.row, tint = 0.9f, lens = false) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(if (ar) "الختمة الجماعية" else "Group khatmah", color = sky.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                if (ar) "اقرؤوا معاً وتابعوا الأجزاء مع أصدقائكم" else "Read together, track juz with friends",
-                                color = sky.inkSoft, fontSize = 13.sp,
-                            )
-                        }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = sky.inkSoft, modifier = Modifier.size(24.dp))
                     }
                 }
 

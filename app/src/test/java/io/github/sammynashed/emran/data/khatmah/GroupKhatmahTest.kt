@@ -115,4 +115,15 @@ class GroupKhatmahTest {
         assertEquals(2, g.doneBy(ali.id))
         assertEquals(0, g.doneBy(sara.id))
     }
+
+    @Test
+    fun reading_roundTripsAndMergesNewestWins() {
+        val a = group().withState(4, JuzState.READING, ali.id, 10L)
+        val back = GroupKhatmahCode.decode(GroupKhatmahCode.encode(a)).getOrThrow()
+        assertEquals(JuzState.READING, back.state(4))
+        assertEquals(4, back.readingBy(ali.id))
+        val b = group().withState(4, JuzState.DONE, sara.id, 20L)
+        assertEquals(JuzState.DONE, a.merge(b).state(4))
+        assertEquals(1, a.readingCount)
+    }
 }

@@ -35,13 +35,20 @@ data class Member(
     }
 }
 
+/** Where a juz is: nobody on it, someone reading it, or finished. */
+enum class JuzState { NONE, READING, DONE }
+
 data class JuzMark(
     val done: Boolean,
     /** [Member.id] of whoever changed this juz. */
     val by: String,
     /** Epoch millis of the change. The newest one wins in a merge. */
     val at: Long,
-)
+    /** Someone started reading it (only meaningful when not [done]). */
+    val reading: Boolean = false,
+) {
+    val state: JuzState get() = if (done) JuzState.DONE else if (reading) JuzState.READING else JuzState.NONE
+}
 
 data class GroupKhatmah(
     val id: String,
@@ -56,6 +63,19 @@ data class GroupKhatmah(
     val isComplete: Boolean get() = doneCount == JUZ_COUNT
 
     fun isDone(juz: Int): Boolean = marks[juz]?.done == true
+
+    fun state(juz: Int): JuzState = marks[juz]?.state ?: JuzState.NONE
+
+    val readingCount: Int get() = marks.count { (juz, m) -> juz in JUZ_RANGE && m.state == JuzState.READING }
+
+    /** The juz [memberId] is reading now (the lowest if several), or null. */
+    fun readingBy(memberId: String): Int? = marks.filter { it.value.state == JuzState.READING && it.value.by == memberId }.keys.minOrNull()
+
+    /** Returns a copy with [juz] set to [state], stamped with [memberId] and [now]. */
+    fun withState(juz: Int, state: JuzState, memberId: String, now: Long): GroupKhatmah {
+        require(juz in JUZ_RANGE) { "juz out of range: $juz" }
+        return copy(marks = marks + (juz to JuzMark(state == JuzState.DONE, memberId, now, reading = state == JuzState.READING)))
+    }
 
     /** Juz ticked by [memberId] (currently done). */
     fun doneBy(memberId: String): Int = marks.count { (juz, m) -> juz in JUZ_RANGE && m.done && m.by == memberId }
@@ -117,7 +137,7 @@ data class GroupKhatmah(
  * URL-encoded, so raw '\n' '|' '~' never appear inside a value. Records:
  *   g|<groupId>|<groupName>                 (always first)
  *   m|<memberId>|<memberName>|<avatar>      (one per member)
- *   j|<juz>|<done 0/1>|<at>|<memberId>      (one per juz with a mark)
+ *   j|<juz>|<state 0 none, 1 done, 2 reading>|<at>|<memberId>      (one per juz with a mark)
  * The CRC catches a mistyped or half-pasted code before it can corrupt a group.
  */
 object GroupKhatmahCode {
@@ -130,7 +150,7 @@ object GroupKhatmahCode {
         }
         for (juz in group.marks.keys.sorted()) {
             val m = group.marks.getValue(juz)
-            records += "j|$juz|${if (m.done) 1 else 0}|${m.at}|${enc(m.by)}"
+            records += "j|$juz|${when (m.state) { JuzState.DONE -> 1; JuzState.READING -> 2; JuzState.NONE -> 0 }}|${m.at}|${enc(m.by)}"
         }
         val body = records.joinToString("\n")
         return PREFIX + body + "~" + crc(body)
@@ -167,7 +187,7 @@ object GroupKhatmahCode {
                     require(v.size == 5) { "bad juz entry" }
                     val juz = v[1].toInt()
                     require(juz in GroupKhatmah.JUZ_RANGE) { "juz out of range: $juz" }
-                    marks[juz] = JuzMark(done = v[2] == "1", at = v[3].toLong(), by = dec(v[4]))
+                    marks[juz] = JuzMark(done = v[2] == "1", at = v[3].toLong(), by = dec(v[4]), reading = v[2] == "2")
                 }
                 else -> error("unknown entry")
             }

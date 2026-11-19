@@ -200,7 +200,10 @@ class MainActivity : ComponentActivity() {
                             currentRoute == "dhikr" || currentRoute?.startsWith("ayah/") == true || currentRoute == "ayah_pick" ||
                             currentRoute == "testers" || currentRoute?.startsWith("quran_video") == true || currentRoute == "adhan_behavior" || currentRoute == "storage" || currentRoute == "prayer_status" || currentRoute == "floating_dhikr" || currentRoute == "floating_dhikr_pick" || currentRoute == "calculation" || currentRoute == "reliable_alerts" || currentRoute == "adhkar" || currentRoute?.startsWith("adhkar_category/") == true ||
                             currentRoute?.startsWith("adhkar_detail/") == true ||
-                            currentRoute == "hadith" || currentRoute?.startsWith("hadith_") == true || currentRoute?.startsWith("bookmarks") == true
+                            currentRoute == "hadith" || currentRoute?.startsWith("hadith_") == true || currentRoute?.startsWith("bookmarks") == true ||
+                            // The khatmah garden is opaque paper, but the sky keeps running under it so the Qur'an tab
+                            // sliding out never shows the dark fallback background (a black flash on opening).
+                            currentRoute?.startsWith("khatmah_") == true
                         SkyHost(
                             viewModel = viewModel,
                             showSky = skyScreen,
@@ -225,10 +228,12 @@ class MainActivity : ComponentActivity() {
                             ) { paddingValues ->
                                 val dockVisible = LocalDockVisible.current.value
 
+                                // The group khatmah garden paints behind the status and gesture bars itself.
+                                val paperRoute = currentRoute?.startsWith("khatmah_") == true
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(paddingValues)
+                                        .padding(if (paperRoute) androidx.compose.foundation.layout.PaddingValues(0.dp) else paddingValues)
                                 ) {
                              if (isLandscape && dockVisible) {
                                 LandscapeSideDock(
@@ -584,7 +589,8 @@ class MainActivity : ComponentActivity() {
                                         label = "DockAlpha"
                                     )
                                     
-                                    if (dockAlpha > 0f) {
+                                    // The garden pages are full screen: the dock leaves at once instead of fading over them.
+                                    if (dockAlpha > 0f && currentRoute?.startsWith("khatmah_") != true) {
                                         val ar = currentLanguage == "ar"
                                         GlassDock(
                                             tabs = listOf(

@@ -43,9 +43,12 @@ class KhatmahScreenshotTest {
         val lama = Member("LAMA4", if (ar) "لمى" else "Lama", 7)
         g = g.withMember(sara).withMember(omar).withMember(lama)
         val who = listOf(sara.id, omar.id, lama.id, mine.myMemberId!!)
+        val today = System.currentTimeMillis()
         listOf(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 16, 18, 21, 22, 25, 26, 28).forEachIndexed { i, juz ->
-            g = g.withJuz(juz, true, who[i % who.size], now - i * 3_600_000L)
+            g = g.withJuz(juz, true, who[i % who.size], today - (20 - i) * 6 * 3_600_000L)
         }
+        g = g.withState(17, io.github.sammynashed.emran.data.khatmah.JuzState.READING, sara.id, today)
+            .withState(19, io.github.sammynashed.emran.data.khatmah.JuzState.READING, mine.myMemberId!!, today)
         store.importCode(GroupKhatmahCode.encode(g), null, null).getOrThrow()
         return mine.group.id
     }
@@ -55,67 +58,62 @@ class KhatmahScreenshotTest {
         ctx.getSharedPreferences("khatmah_groups", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
-    @Test fun detail_en() {
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_$name.png")
+
+    @Test fun garden_en() {
         val id = seed()
         rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_detail_en.png")
+        rule.mainClock.advanceTimeBy(2000); shot("garden_en")
     }
 
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi")
-    @Test fun detail_en_full() {
+    @Test fun garden_en_full() {
         val id = seed()
         rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_detail_en_full.png")
+        rule.mainClock.advanceTimeBy(2000); shot("garden_en_full")
     }
 
     @Config(qualifiers = "w412dp-h2000dp-xxhdpi")
-    @Test fun detail_ar_full() {
+    @Test fun garden_ar_full() {
         val id = seed(ar = true)
         rule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MyApplicationTheme { GroupKhatmahDetailScreen("ar", id) {} }
             }
         }
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_detail_ar_full.png")
+        rule.mainClock.advanceTimeBy(2000); shot("garden_ar_full")
     }
 
-    @Test fun juz_sheet_and_celebration() {
+    @Config(qualifiers = "w412dp-h1400dp-xxhdpi")
+    @Test fun friends_and_stats() {
         val id = seed()
         rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
-        rule.onNodeWithText("14").performClick()
-        rule.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/khatmah_sheet_open.png")
-        rule.onNodeWithText("Mark as finished").performClick()
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(600)
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_celebration.png")
+        rule.onNodeWithText("Friends").performClick(); rule.mainClock.advanceTimeBy(1500); shot("friends")
+        rule.onNodeWithText("Stats").performClick(); rule.mainClock.advanceTimeBy(1500); shot("stats")
     }
 
-    @Test fun sheet_done() {
+    @Test fun juz_flow() {
         val id = seed()
         rule.setContent { MyApplicationTheme { GroupKhatmahDetailScreen("en", id) {} } }
-        rule.onNodeWithText("3").performClick()
-        rule.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/khatmah_sheet_done.png")
+        rule.mainClock.advanceTimeBy(1500)
+        rule.onNodeWithText("Garden").performClick(); rule.mainClock.advanceTimeBy(800)
+        rule.onNodeWithText("14").performClick(); rule.mainClock.advanceTimeBy(1200); shot("juz_none")
+        rule.onNodeWithText("Start reading").performClick(); rule.mainClock.advanceTimeBy(1200); shot("juz_reading")
+        rule.onNodeWithText("Mark as complete").performClick(); rule.mainClock.advanceTimeBy(1500); shot("celebration")
     }
 
-    @Test fun list_en() {
+    @Test fun welcome_and_friends_list() {
+        clear()
+        rule.setContent { MyApplicationTheme { GroupKhatmahListScreen("en", {}, {}) } }
+        rule.mainClock.advanceTimeBy(800); shot("welcome")
+        rule.onNodeWithText("Get started").performClick(); rule.mainClock.advanceTimeBy(800); shot("start")
+        rule.onNodeWithText("Create group").performClick(); rule.mainClock.advanceTimeBy(800); shot("create_sheet")
+    }
+
+    @Config(qualifiers = "w412dp-h1400dp-xxhdpi")
+    @Test fun list_with_group() {
         seed()
         rule.setContent { MyApplicationTheme { GroupKhatmahListScreen("en", {}, {}) } }
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_list_en.png")
-    }
-
-    @Test fun welcome_en() {
-        clear()
-        rule.setContent { MyApplicationTheme { GroupKhatmahListScreen("en", {}, {}) } }
-        rule.onRoot().captureRoboImage("src/test/screenshots/khatmah_welcome_en.png")
-    }
-
-    @Test fun create_sheet() {
-        clear()
-        rule.setContent { MyApplicationTheme { GroupKhatmahListScreen("en", {}, {}) } }
-        rule.onNodeWithText("Create a group").performClick()
-        rule.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/khatmah_create_sheet.png")
+        rule.mainClock.advanceTimeBy(800); shot("list")
     }
 }
