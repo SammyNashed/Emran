@@ -103,6 +103,13 @@ android {
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.findByName("release")
+      // Test builds for friends (EMRAN_BETA=1, ~/emran-release/build-beta.sh): a separate app
+      // (".beta" id, own throwaway key), so it never installs over anyone's real Emran.
+      // Shipping = build without EMRAN_BETA: the real id and the real key, unchanged.
+      if (System.getenv("EMRAN_BETA") == "1") {
+        applicationIdSuffix = ".beta"
+        versionNameSuffix = "-beta"
+      }
     }
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
