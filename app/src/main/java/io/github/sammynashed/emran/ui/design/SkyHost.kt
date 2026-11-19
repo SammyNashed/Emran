@@ -170,10 +170,11 @@ fun SkyHost(
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
     val paperScreens = PaperBars.requests // read here so a paper screen opening or closing recomposes this
+    val paperDarkIcons = PaperBars.darkIcons
     SideEffect {
         val window = activity?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        val light = if (paperScreens > 0) true else if (showSky) sky.darkInk > 0.5f else fallbackLightBars
+        val light = if (paperScreens > 0) paperDarkIcons else if (showSky) sky.darkInk > 0.5f else fallbackLightBars
         controller.isAppearanceLightStatusBars = light
         controller.isAppearanceLightNavigationBars = light
     }
@@ -250,4 +251,6 @@ fun SkyHost(
  */
 object PaperBars {
     var requests by androidx.compose.runtime.mutableIntStateOf(0)
+    /** Dark icons on a light page (the default); false when the garden is in its night look. */
+    var darkIcons by androidx.compose.runtime.mutableStateOf(true)
 }

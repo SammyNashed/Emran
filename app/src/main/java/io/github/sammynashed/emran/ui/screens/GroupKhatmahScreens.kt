@@ -25,20 +25,24 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -51,9 +55,12 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.LocalFlorist
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Icon
@@ -73,6 +80,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -86,6 +94,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -97,6 +107,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -106,6 +117,7 @@ import io.github.sammynashed.emran.data.khatmah.GroupKhatmahCode
 import io.github.sammynashed.emran.data.khatmah.JuzState
 import io.github.sammynashed.emran.data.khatmah.KhatmahStore
 import io.github.sammynashed.emran.data.khatmah.Member
+import io.github.sammynashed.emran.ui.design.LocalSky
 import io.github.sammynashed.emran.ui.design.PaperBars
 import io.github.sammynashed.emran.ui.localization.Text
 import java.time.Instant
@@ -117,29 +129,56 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /*
- * Group khatmah, drawn as a watercolor garden on cream paper (after the ChatGPT reference). Every juz is a plant
- * in the group's soil: a seed, a sprout while someone reads it, a flower once finished. Inside a group there are
- * three tabs, Garden / Friends / Stats. The chrome stays quiet (one olive accent, warm neutrals) so the paintings
- * carry the color. These screens keep their own paper look whatever the sky is doing.
+ * Group khatmah, a watercolor garden (after the ChatGPT reference). Every juz is a plant growing in the painted
+ * meadow: a seed, a young plant while someone reads it, a flower once finished. Every screen sits on a painting
+ * and fits one screen; inside a group: Garden / Friends / Stats on a floating dock. Light, dark, or auto
+ * (follows Emran's night sky).
  */
 
-/** Warm neutral ramp + one olive accent. Text roles: [ink], [inkSoft], [inkMuted]. */
+/* ================================================================ look */
+
+private enum class GardenMode { AUTO, LIGHT, DARK }
+
+/** The garden's light/dark choice, kept on the phone. */
+private object GardenLook {
+    var mode by mutableStateOf(GardenMode.AUTO)
+    private var loaded = false
+    fun load(context: Context) {
+        if (loaded) return
+        loaded = true
+        val v = context.getSharedPreferences("khatmah_ui", Context.MODE_PRIVATE).getString("mode", null)
+        mode = GardenMode.entries.firstOrNull { it.name == v } ?: GardenMode.AUTO
+    }
+    fun next(context: Context) {
+        mode = GardenMode.entries[(mode.ordinal + 1) % GardenMode.entries.size]
+        context.getSharedPreferences("khatmah_ui", Context.MODE_PRIVATE).edit().putString("mode", mode.name).apply()
+    }
+}
+
+/** True while the garden draws its night look. Read through [Garden], so every color follows it. */
+private var gardenDark by mutableStateOf(false)
+
+/** Warm neutral ramp + one olive accent, by day and by night. Text roles: [ink], [inkSoft], [inkMuted]. */
 private object Garden {
-    val paper = Color(0xFFF4EEE2)
-    val card = Color(0xFFFBF8F1)
-    val ink = Color(0xFF2E3526)
-    val inkSoft = Color(0xFF66665A)
-    val inkMuted = Color(0xFF8F8B7B)
-    val hairline = ink.copy(alpha = 0.08f)
-    val accent = Color(0xFF5B7744)
-    val accentInk = Color(0xFF4A6337) // accent as text on paper (contrast)
-    val accentSoft = Color(0xFFE3E8D6)
-    val warn = Color(0xFF9C5440)
-    val soilTop = Color(0xFF8C6B4A)
-    val soilBottom = Color(0xFF6E5237)
+    private val d get() = gardenDark
+    val paper get() = if (d) Color(0xFF161A13) else Color(0xFFF4EEE2)
+    val card get() = if (d) Color(0xFF22271D) else Color(0xFFFBF8F1)
+    /** Cards resting on a painting: the card, slightly see-through. */
+    val glass get() = card.copy(alpha = if (d) 0.86f else 0.9f)
+    val ink get() = if (d) Color(0xFFEDE6D3) else Color(0xFF2E3526)
+    val inkSoft get() = if (d) Color(0xFFBDB6A2) else Color(0xFF66665A)
+    val inkMuted get() = if (d) Color(0xFF8E8977) else Color(0xFF8F8B7B)
+    val hairline get() = ink.copy(alpha = if (d) 0.12f else 0.08f)
+    val accent get() = if (d) Color(0xFF93B272) else Color(0xFF5B7744)
+    val onAccent get() = if (d) Color(0xFF141A0E) else Color.White
+    val accentInk get() = if (d) Color(0xFFADCB8D) else Color(0xFF4A6337)
+    val accentSoft get() = if (d) Color(0xFF2F3A25) else Color(0xFFE3E8D6)
+    val warn get() = if (d) Color(0xFFD9886F) else Color(0xFF9C5440)
+    /** Laid over the paintings at night: deep blue dusk, so the watercolors read as moonlit. */
+    val night get() = if (d) Color(0xFF0B1220).copy(alpha = 0.55f) else Color.Transparent
     val onSoil = Color(0xFFF6EEDC)
     val gold = Color(0xFFC9B07E)
-    val clay = Color(0xFFC98E5A) // "in progress" in the status chart
+    val clay = Color(0xFFC98E5A)
 }
 
 private val Ease = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -206,7 +245,7 @@ private fun pasteText(context: Context): String {
 
 /* ================================================================ list: welcome + friends */
 
-/** Groups on this phone. First visit: the archway welcome; then create / join / your groups. */
+/** Groups on this phone. First visit: the archway welcome; then create / join / your groups, on one screen. */
 @Composable
 fun GroupKhatmahListScreen(lang: String, onBack: () -> Unit, onOpen: (String) -> Unit) {
     val ar = lang == "ar"
@@ -223,43 +262,44 @@ fun GroupKhatmahListScreen(lang: String, onBack: () -> Unit, onOpen: (String) ->
         if (groups.isEmpty() && !started) {
             Welcome(ar = ar, onBack = onBack, onStart = { started = true })
         } else {
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()) {
+            Painting(R.drawable.khatmah_welcome_bg, veil = 0.62f)
+            OneScreen(Modifier.statusBarsPadding().navigationBarsPadding()) {
                 TopBar(ar, onBack)
                 Column(Modifier.padding(horizontal = 24.dp)) {
                     Text(if (ar) "الختمة الجماعية" else "Group khatmah", color = Garden.ink, fontSize = 32.sp, fontFamily = display(ar))
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(16.dp))
 
                     // Create: the mascots of a garden-to-be, and the one action.
-                    PaperCard {
-                        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            MascotCluster()
+                    GlassCard {
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                MascotCluster(small = true)
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (ar) "أنشئ مجموعة" else "Create a group", color = Garden.ink, fontSize = 22.sp, fontFamily = display(ar))
+                                    Text(if (ar) "ابدأ حديقة جديدة مع أصدقائك" else "Start a new garden with your friends", color = Garden.inkSoft, fontSize = 14.sp)
+                                }
+                            }
                             Spacer(Modifier.height(16.dp))
-                            Text(if (ar) "أنشئ مجموعة" else "Create a group", color = Garden.ink, fontSize = 24.sp, fontFamily = display(ar))
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (ar) "ابدأ حديقة جديدة مع أصدقائك" else "Start a new garden with your friends",
-                                color = Garden.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(20.dp))
                             GardenButton(if (ar) "إنشاء مجموعة" else "Create group", onClick = { sheet = "create" }, modifier = Modifier.fillMaxWidth())
                         }
                     }
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(12.dp))
 
                     // Join: paste the code right here.
-                    PaperCard {
-                        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Box(Modifier.size(56.dp).clip(CircleShape).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.ContentPaste, null, tint = Garden.accentInk, modifier = Modifier.size(26.dp))
+                    GlassCard {
+                        Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(48.dp).clip(CircleShape).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Outlined.ContentPaste, null, tint = Garden.accentInk, modifier = Modifier.size(22.dp))
+                                }
+                                Spacer(Modifier.width(16.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (ar) "انضم إلى مجموعة" else "Join a group", color = Garden.ink, fontSize = 22.sp, fontFamily = display(ar))
+                                    Text(if (ar) "الصق الكود الذي أرسله لك صديقك" else "Paste the code a friend sent you", color = Garden.inkSoft, fontSize = 14.sp)
+                                }
                             }
                             Spacer(Modifier.height(16.dp))
-                            Text(if (ar) "انضم إلى مجموعة" else "Join a group", color = Garden.ink, fontSize = 24.sp, fontFamily = display(ar))
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (ar) "الصق الكود الذي أرسله لك صديقك" else "Paste the code a friend sent you",
-                                color = Garden.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(20.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CodeField(code, { code = it; joinError = null }, if (ar) "الكود" else "Code", ar, Modifier.weight(1f)) {
                                     code = pasteText(context); joinError = null
@@ -282,17 +322,17 @@ fun GroupKhatmahListScreen(lang: String, onBack: () -> Unit, onOpen: (String) ->
                     }
 
                     if (groups.isNotEmpty()) {
-                        Spacer(Modifier.height(32.dp))
+                        Spacer(Modifier.height(24.dp))
                         SectionLabel(if (ar) "مجموعاتك" else "Your groups")
-                        Spacer(Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Spacer(Modifier.height(10.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             groups.forEach { saved ->
                                 val g = saved.group
                                 GroupRow(g.name, g.doneCount, g.members.size, ar) { onOpen(g.id) }
                             }
                         }
                     }
-                    Spacer(Modifier.height(32.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
@@ -321,6 +361,7 @@ fun GroupKhatmahListScreen(lang: String, onBack: () -> Unit, onOpen: (String) ->
 private fun Welcome(ar: Boolean, onBack: () -> Unit, onStart: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Image(painterResource(R.drawable.khatmah_welcome_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.Center)
+        Box(Modifier.fillMaxSize().background(Garden.night))
         // A breath of paper behind the words at the top, so they read on the painted sky.
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Garden.paper.copy(alpha = 0.6f), 0.4f to Garden.paper.copy(alpha = 0f))))
         Column(
@@ -333,13 +374,13 @@ private fun Welcome(ar: Boolean, onBack: () -> Unit, onStart: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             Text(
                 if (ar) "نزرع معاً،\nونختم معاً" else "Grow together.\nComplete together.",
-                color = Garden.ink.copy(alpha = 0.78f), fontSize = 18.sp, lineHeight = 26.sp, textAlign = TextAlign.Center,
+                color = Garden.ink.copy(alpha = 0.8f), fontSize = 18.sp, lineHeight = 26.sp, textAlign = TextAlign.Center,
             )
             Spacer(Modifier.weight(1f))
             val source = remember { MutableInteractionSource() }
             val pressed by source.collectIsPressedAsState()
             Row(
-                Modifier.scale(if (pressed) 0.98f else 1f).height(60.dp).clip(RoundedCornerShape(30.dp)).background(Garden.card.copy(alpha = 0.96f))
+                Modifier.scale(if (pressed) 0.98f else 1f).height(60.dp).clip(RoundedCornerShape(30.dp)).background(Garden.glass)
                     .clickable(interactionSource = source, indication = null, onClick = onStart).padding(horizontal = 36.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -351,23 +392,20 @@ private fun Welcome(ar: Boolean, onBack: () -> Unit, onStart: () -> Unit) {
             Image(painterResource(R.drawable.khatmah_divider), null, Modifier.width(120.dp), contentScale = ContentScale.Fit)
             Spacer(Modifier.height(28.dp))
         }
-        Row(Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
-            GardenIconButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onClick = onBack)
-        }
+        TopBar(ar, onBack, Modifier.statusBarsPadding())
     }
 }
 
 @Composable
 private fun GroupRow(name: String, done: Int, members: Int, ar: Boolean, onClick: () -> Unit) {
-    PaperCard(Modifier.clickable(onClick = onClick)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
-                Image(painterResource(PLANTS[stageFor(done)]), null, Modifier.size(48.dp))
+    GlassCard(Modifier.clickable(onClick = onClick)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
+                Image(painterResource(PLANTS[stageFor(done)]), null, Modifier.size(44.dp))
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
                 Text(name, color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
                 Text("${membersLabel(members, ar)} · ${100 * done / GroupKhatmah.JUZ_COUNT}%", color = Garden.inkSoft, fontSize = 14.sp)
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Garden.inkMuted, modifier = Modifier.size(24.dp))
@@ -377,7 +415,7 @@ private fun GroupRow(name: String, done: Int, members: Int, ar: Boolean, onClick
 
 /* ================================================================ one group: tabs */
 
-/** One group: Garden / Friends / Stats, the juz page and the completion moment. */
+/** One group: Garden / Friends / Stats on a floating dock, the juz page and the completion moment. */
 @Composable
 fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) {
     val ar = lang == "ar"
@@ -409,7 +447,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = tab,
-                transitionSpec = { fadeIn(tween(220, easing = Ease)).togetherWith(fadeOut(tween(120))) },
+                transitionSpec = { fadeIn(tween(240, easing = Ease)).togetherWith(fadeOut(tween(140))) },
                 label = "tab",
             ) { t ->
                 when (t) {
@@ -418,7 +456,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
                     else -> StatsTab(group, me, ar, onBack)
                 }
             }
-            TabBar(tab, ar, Modifier.align(Alignment.BottomCenter)) { tab = it }
+            FloatingDock(tab, ar, Modifier.align(Alignment.BottomCenter)) { tab = it }
         }
 
         AnimatedVisibility(
@@ -458,294 +496,286 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
     }
 }
 
-/** Garden: the scene, the group card, progress, the soil with its 30 plants, and my next juz. */
+/** Room the floating dock takes at the bottom (its height, margin and the gesture bar). */
+@Composable
+private fun dockRoom(): Dp = 88.dp + with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+
+/**
+ * The garden itself, one screen: the painted meadow fills the phone and the 30 juz grow in its grass, in rows
+ * that shrink toward the horizon. Title and progress sit on the sky, my next juz just above the dock.
+ */
 @Composable
 private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, copied: Boolean, onBack: () -> Unit, onShare: () -> Unit, onPick: (Int) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        Box(Modifier.fillMaxWidth().height(440.dp)) {
-            Image(painterResource(R.drawable.khatmah_garden_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, -0.3f))
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.62f to Garden.paper.copy(alpha = 0f), 0.86f to Garden.paper.copy(alpha = 0.7f), 1f to Garden.paper)))
-            Column(Modifier.fillMaxWidth().statusBarsPadding()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    GardenIconButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onClick = onBack)
-                    Spacer(Modifier.weight(1f))
-                    MemberStack(group.members.values.toList())
-                    Spacer(Modifier.width(8.dp))
-                    GardenIconButton(if (copied) Icons.Filled.Check else Icons.Filled.Add, if (ar) "دعوة صديق" else "Invite a friend", onClick = onShare)
-                }
-                Spacer(Modifier.height(12.dp))
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(if (ar) "حديقتنا" else "Our garden", color = Garden.ink, fontSize = 36.sp, fontFamily = display(ar))
-                    Spacer(Modifier.height(4.dp))
-                    Image(painterResource(R.drawable.khatmah_divider), null, Modifier.width(112.dp), contentScale = ContentScale.Fit)
-                }
+    val room = dockRoom()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val w = maxWidth
+        val h = maxHeight
+        Image(painterResource(R.drawable.khatmah_garden_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, 0.2f))
+        Box(Modifier.fillMaxSize().background(Garden.night))
+
+        // My next step, resting above the dock; the meadow's rows end above it.
+        val mineReading = me?.let { group.readingBy(it) }
+        val nextFree = (1..GroupKhatmah.JUZ_COUNT).firstOrNull { group.state(it) == JuzState.NONE }
+        val target = mineReading ?: nextFree
+        val cardH = 64.dp
+        val cardTop = h - room - cardH - 12.dp
+
+        // The meadow: six rows of five, far (small) to near (full size).
+        // Offsets already follow the layout direction, so juz 1 starts on the right in Arabic by itself.
+        val farY = h * 0.47f
+        val nearY = minOf(h * 0.78f, cardTop - 30.dp)
+        for (r in 0 until 6) {
+            val t = r / 5f
+            val baseline = farY + (nearY - farY) * t
+            val scale = 0.5f + 0.36f * t
+            val rowW = w * (0.62f + 0.32f * t)
+            val left = (w - rowW) / 2
+            for (i in 0 until 5) {
+                val juz = r * 5 + i + 1
+                val col = i
+                val cx = left + rowW * ((col + 0.5f) / 5f)
+                val mark = group.marks[juz]
+                val who = mark?.takeIf { it.state != JuzState.NONE }?.let { group.members[it.by] }
+                MeadowPlant(
+                    juz = juz, state = group.state(juz), avatar = who?.avatar, scale = scale,
+                    modifier = Modifier.offset(x = cx - 36.dp, y = baseline - 60.dp * scale).growIn(juz),
+                ) { onPick(juz) }
             }
         }
-        Column(Modifier.offset(y = (-96).dp).padding(horizontal = 24.dp)) {
-            // The group and its code.
-            PaperCard {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    val mine = me?.let { group.members[it] } ?: group.members.values.firstOrNull()
-                    if (mine != null) Mascot(mine.avatar, 48.dp)
-                    Spacer(Modifier.width(14.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(group.name, color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            if (copied) (if (ar) "تم نسخ كود المجموعة" else "Group code copied") else (if (ar) "كود المجموعة" else "Group code"),
-                            color = Garden.inkSoft, fontSize = 14.sp,
-                        )
-                    }
-                    Box(Modifier.size(44.dp).clip(CircleShape).clickable(onClick = onShare), contentAlignment = Alignment.Center) {
-                        Icon(if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, if (ar) "نسخ الكود" else "Copy code", tint = Garden.accentInk, modifier = Modifier.size(20.dp))
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            PaperCard {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing(group.doneCount, GroupKhatmah.JUZ_COUNT, ar, 92.dp, 9.dp, 22.sp)
-                    Spacer(Modifier.width(20.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (ar) "تقدّم المجموعة" else "Group progress", color = Garden.inkSoft, fontSize = 15.sp)
-                        Text("${group.doneCount} / ${GroupKhatmah.JUZ_COUNT}", color = Garden.ink, fontSize = 34.sp, fontFamily = display(ar))
-                        Text(
-                            when {
-                                group.isComplete -> if (ar) "اكتملت الختمة بحمد الله" else "Khatmah complete, alhamdulillah"
-                                group.readingCount == 0 -> if (ar) "بقي ${juzLabel(GroupKhatmah.JUZ_COUNT - group.doneCount, true)}" else "${GroupKhatmah.JUZ_COUNT - group.doneCount} juz left"
-                                ar -> "${juzLabel(group.readingCount, true)} قيد القراءة"
-                                else -> "${group.readingCount} juz being read"
-                            },
-                            color = Garden.inkSoft, fontSize = 14.sp,
-                        )
-                    }
-                }
-            }
-            Spacer(Modifier.height(28.dp))
-            SoilField(group, onPick)
-            Spacer(Modifier.height(16.dp))
 
-            // My next step, like the reference's bottom card.
-            val mineReading = me?.let { group.readingBy(it) }
-            val nextFree = (1..GroupKhatmah.JUZ_COUNT).firstOrNull { group.state(it) == JuzState.NONE }
-            val target = mineReading ?: nextFree
-            if (me != null && target != null) {
-                PaperCard(Modifier.clickable { onPick(target) }) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
-                            Image(painterResource(if (mineReading != null) PLANTS[1] else PLANTS[0]), null, Modifier.size(44.dp))
-                        }
+        // Sky: bar, title, progress.
+        Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+            TopBar(ar, onBack) {
+                MemberStack(group.members.values.toList())
+                Spacer(Modifier.width(8.dp))
+                GardenIconButton(if (copied) Icons.Filled.Check else Icons.Filled.Add, if (ar) "دعوة صديق" else "Invite a friend", onClick = onShare)
+            }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(if (ar) "حديقتنا" else "Our garden", color = Garden.ink, fontSize = 36.sp, fontFamily = display(ar))
+                Image(painterResource(R.drawable.khatmah_divider), null, Modifier.width(104.dp), contentScale = ContentScale.Fit)
+                Spacer(Modifier.height(12.dp))
+                GlassCard(Modifier.padding(horizontal = 40.dp)) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProgressRing(group.doneCount, GroupKhatmah.JUZ_COUNT, ar, 52.dp, 6.dp, 13.sp)
                         Spacer(Modifier.width(14.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(if (ar) "الجزء $target" else "Juz $target", color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                            Text(
-                                if (mineReading != null) (if (ar) "تقرؤه الآن، اضغط عند الختم" else "You're reading it, tap when finished")
-                                else (if (ar) "التالي في الحديقة" else "Next in the garden"),
-                                color = Garden.inkSoft, fontSize = 14.sp,
-                            )
+                            Text(group.name, color = Garden.inkSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text("${group.doneCount} / ${GroupKhatmah.JUZ_COUNT}", color = Garden.ink, fontSize = 24.sp, fontFamily = display(ar))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    when {
+                                        group.isComplete -> if (ar) "اكتملت" else "complete"
+                                        group.readingCount == 0 -> if (ar) "بقي ${juzLabel(GroupKhatmah.JUZ_COUNT - group.doneCount, true)}" else "${GroupKhatmah.JUZ_COUNT - group.doneCount} left"
+                                        ar -> "${juzLabel(group.readingCount, true)} قيد القراءة"
+                                        else -> "${group.readingCount} being read"
+                                    },
+                                    color = Garden.inkSoft, fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp),
+                                )
+                            }
                         }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Garden.inkMuted, modifier = Modifier.size(24.dp))
                     }
                 }
             }
-            Spacer(Modifier.height(96.dp))
-            Spacer(Modifier.navigationBarsPadding())
         }
-    }
-}
 
-/** The group's soil: 30 plants on one brown bed, five to a row, each standing on the same soil line. */
-@Composable
-private fun SoilField(group: GroupKhatmah, onPick: (Int) -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(Brush.verticalGradient(listOf(Garden.soilTop, Garden.soilBottom)))
-            .padding(horizontal = 8.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        (1..GroupKhatmah.JUZ_COUNT).chunked(5).forEach { row ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                row.forEach { juz ->
-                    val mark = group.marks[juz]
-                    val who = mark?.takeIf { it.state != JuzState.NONE }?.let { group.members[it.by] }
-                    PlantCell(juz, group.state(juz), who?.avatar, Modifier.weight(1f).growIn(juz)) { onPick(juz) }
+        if (me != null && target != null) {
+            GlassCard(Modifier.offset(y = cardTop).padding(horizontal = 24.dp).height(cardH).clickable { onPick(target) }) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(Garden.accentSoft), contentAlignment = Alignment.Center) {
+                        Image(painterResource(if (mineReading != null) PLANTS[2] else PLANTS[0]), null, Modifier.size(38.dp))
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(if (ar) "الجزء $target" else "Juz $target", color = Garden.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(
+                            if (mineReading != null) (if (ar) "تقرؤه الآن، اضغط عند الختم" else "You're reading it, tap when finished")
+                            else (if (ar) "التالي في الحديقة" else "Next in the garden"),
+                            color = Garden.inkSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Garden.inkMuted, modifier = Modifier.size(22.dp))
                 }
             }
         }
     }
 }
 
+/** One juz in the meadow: its plant at the row's size, who is on it, and its number on a small paper tag. */
 @Composable
-private fun PlantCell(juz: Int, state: JuzState, avatar: Int?, modifier: Modifier, onClick: () -> Unit) {
+private fun MeadowPlant(juz: Int, state: JuzState, avatar: Int?, scale: Float, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed) 0.94f else 1f, tween(140, easing = Ease), label = "plant")
+    val press by animateFloatAsState(if (pressed) 0.92f else 1f, tween(140, easing = Ease), label = "plant")
     Column(
-        modifier.clip(RoundedCornerShape(12.dp)).clickable(interactionSource = source, indication = null, onClick = onClick).padding(vertical = 2.dp),
+        modifier.width(72.dp).clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.size(60.dp * scale).graphicsLayer { scaleX = press; scaleY = press; transformOrigin = TransformOrigin(0.5f, 1f) }, contentAlignment = Alignment.BottomCenter) {
             AnimatedContent(
                 targetState = state,
                 transitionSpec = {
-                    (fadeIn(tween(260, easing = Ease)) + scaleIn(tween(520, easing = Ease), initialScale = 0.55f, transformOrigin = TransformOrigin(0.5f, 1f)))
+                    (fadeIn(tween(260, easing = Ease)) + scaleIn(tween(560, easing = Ease), initialScale = 0.5f, transformOrigin = TransformOrigin(0.5f, 1f)))
                         .togetherWith(fadeOut(tween(160, easing = Ease)))
                 },
                 label = "grow",
             ) { s ->
                 when (s) {
-                    JuzState.NONE -> Image(painterResource(R.drawable.khatmah_seed), null, Modifier.width(44.dp).height(20.dp).scale(press))
-                    JuzState.READING -> Image(painterResource(PLANTS[2]), null, Modifier.size(56.dp).scale(press))
-                    JuzState.DONE -> Image(painterResource(PLANTS[3]), null, Modifier.size(58.dp).scale(press))
+                    JuzState.NONE -> Image(painterResource(R.drawable.khatmah_seed), null, Modifier.width(46.dp * scale).height(19.dp * scale))
+                    JuzState.READING -> Image(painterResource(PLANTS[2]), null, Modifier.size(60.dp * scale))
+                    JuzState.DONE -> Image(painterResource(PLANTS[3]), null, Modifier.size(60.dp * scale))
                 }
             }
-            // Who is on it: a small face at the top corner of a sprout or flower.
             if (avatar != null && state != JuzState.NONE) {
-                Box(Modifier.align(Alignment.TopEnd).offset(x = 6.dp, y = (-2).dp)) {
-                    Mascot(avatar, 20.dp, ring = true, ringColor = Garden.onSoil, ringWidth = 1.5.dp)
-                }
+                Box(Modifier.align(Alignment.TopEnd)) { Mascot(avatar, 22.dp * scale, ring = true, ringColor = Garden.onSoil, ringWidth = 1.5.dp) }
             }
         }
         Text(
-            juz.toString(), color = if (state == JuzState.NONE) Garden.onSoil.copy(alpha = 0.6f) else Garden.onSoil, fontSize = 13.sp,
-            fontWeight = if (state == JuzState.DONE) FontWeight.Medium else FontWeight.Normal,
+            juz.toString(), color = if (state == JuzState.NONE) Garden.ink.copy(alpha = 0.7f) else Garden.ink,
+            fontSize = (9f + 3f * scale).sp, fontWeight = if (state == JuzState.DONE) FontWeight.Medium else FontWeight.Normal,
+            modifier = Modifier.clip(CircleShape).background(Garden.glass.copy(alpha = 0.72f)).padding(horizontal = 6.dp),
         )
     }
 }
 
-/** Friends: invite, and every member with what they finished and what they're reading. */
+/** Friends: invite, and every member with what they finished and what they're reading. One screen. */
 @Composable
 private fun FriendsTab(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, copied: Boolean, onBack: () -> Unit, onShare: () -> Unit, onLeave: () -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
-        TopBar(ar, onBack)
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            Text(if (ar) "الأصدقاء" else "Friends", color = Garden.ink, fontSize = 32.sp, fontFamily = display(ar))
-            Text(group.name, color = Garden.inkSoft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(20.dp))
-            PaperCard {
-                Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    MascotCluster(group.members.values.map { it.avatar }.take(3).let { if (it.size < 3) listOf(1, 6, 7) else it })
-                    Spacer(Modifier.height(16.dp))
-                    Text(if (ar) "ادعُ أصدقاءك" else "Invite friends", color = Garden.ink, fontSize = 24.sp, fontFamily = display(ar))
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        if (copied) (if (ar) "تم نسخ الكود، أرسله لهم" else "Code copied, send it to them")
-                        else (if (ar) "الكود يحمل آخر تقدّم للحديقة" else "The code carries the garden's latest progress"),
-                        color = Garden.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
-                    )
-                    Spacer(Modifier.height(20.dp))
-                    GardenButton(
-                        if (copied) (if (ar) "تم النسخ" else "Copied") else (if (ar) "نسخ كود المجموعة" else "Copy group code"),
-                        onClick = onShare, icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
-            Spacer(Modifier.height(28.dp))
-            SectionLabel(if (ar) "الأعضاء (${group.members.size})" else "Members (${group.members.size})")
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                group.members.values.sortedByDescending { group.doneBy(it.id) }.forEach { m ->
-                    val done = group.doneBy(m.id)
-                    val reading = group.readingBy(m.id)
-                    val label = names[m.id] ?: m.name
-                    PaperCard {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Mascot(m.avatar, 52.dp, ring = m.id == me)
-                            Spacer(Modifier.width(14.dp))
+    val room = dockRoom()
+    Box(Modifier.fillMaxSize()) {
+        Painting(R.drawable.khatmah_garden_bg, veil = 0.72f, bias = 0.4f)
+        OneScreen(Modifier.statusBarsPadding().padding(bottom = room)) {
+            TopBar(ar, onBack)
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(if (ar) "الأصدقاء" else "Friends", color = Garden.ink, fontSize = 32.sp, fontFamily = display(ar))
+                Text(group.name, color = Garden.inkSoft, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(16.dp))
+                GlassCard {
+                    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MascotCluster(group.members.values.map { it.avatar }.take(3).let { if (it.size < 3) listOf(1, 6, 7) else it }, small = true)
+                            Spacer(Modifier.width(16.dp))
                             Column(Modifier.weight(1f)) {
+                                Text(if (ar) "ادعُ أصدقاءك" else "Invite friends", color = Garden.ink, fontSize = 22.sp, fontFamily = display(ar))
                                 Text(
-                                    if (m.id == me) (if (ar) "$label (أنت)" else "$label (you)") else label,
-                                    color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
-                                Spacer(Modifier.height(2.dp))
-                                Text(
-                                    if (reading != null) (if (ar) "يقرأ الجزء $reading" else "Reading juz $reading") else (if (ar) "لا يقرأ جزءاً الآن" else "Not reading a juz now"),
+                                    if (copied) (if (ar) "تم نسخ الكود، أرسله لهم" else "Code copied, send it to them")
+                                    else (if (ar) "الكود يحمل آخر تقدّم للحديقة" else "The code carries the garden's latest progress"),
                                     color = Garden.inkSoft, fontSize = 14.sp,
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                Text("$done", color = Garden.ink, fontSize = 26.sp, fontFamily = display(ar))
-                                Text(if (ar) "مختوم" else "finished", color = Garden.inkMuted, fontSize = 12.sp)
+                        }
+                        Spacer(Modifier.height(16.dp))
+                        GardenButton(
+                            if (copied) (if (ar) "تم النسخ" else "Copied") else (if (ar) "نسخ كود المجموعة" else "Copy group code"),
+                            onClick = onShare, icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(24.dp))
+                SectionLabel(if (ar) "الأعضاء (${group.members.size})" else "Members (${group.members.size})")
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    group.members.values.sortedByDescending { group.doneBy(it.id) }.forEach { m ->
+                        val done = group.doneBy(m.id)
+                        val reading = group.readingBy(m.id)
+                        val label = names[m.id] ?: m.name
+                        GlassCard {
+                            Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Mascot(m.avatar, 46.dp, ring = m.id == me)
+                                Spacer(Modifier.width(14.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        if (m.id == me) (if (ar) "$label (أنت)" else "$label (you)") else label,
+                                        color = Garden.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        if (reading != null) (if (ar) "يقرأ الجزء $reading" else "Reading juz $reading") else (if (ar) "لا يقرأ جزءاً الآن" else "Not reading a juz now"),
+                                        color = Garden.inkSoft, fontSize = 13.sp,
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("$done", color = Garden.ink, fontSize = 24.sp, fontFamily = display(ar))
+                                    Text(if (ar) "مختوم" else "finished", color = Garden.inkMuted, fontSize = 12.sp)
+                                }
                             }
                         }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Text(
+                        if (ar) "مغادرة المجموعة" else "Leave this group",
+                        color = Garden.warn, fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onLeave).padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                }
             }
-            Spacer(Modifier.height(24.dp))
-            Text(
-                if (ar) "مغادرة المجموعة" else "Leave this group",
-                color = Garden.warn, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(12.dp)).clickable(onClick = onLeave).padding(horizontal = 16.dp, vertical = 14.dp),
-            )
-            Spacer(Modifier.height(96.dp))
-            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }
 
-/** Stats: you or the group, a ring, how finished juz added up over the week, and where every juz stands. */
+/** Stats on one screen: you or the group, a ring, the week's trend, and where every juz stands. */
 @Composable
 private fun StatsTab(group: GroupKhatmah, me: String?, ar: Boolean, onBack: () -> Unit) {
     var mine by rememberSaveable { mutableStateOf(me != null) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding()) {
-        TopBar(ar, onBack)
-        Column(Modifier.padding(horizontal = 24.dp)) {
-            Text(if (ar) "الإحصاءات" else "Statistics", color = Garden.ink, fontSize = 32.sp, fontFamily = display(ar))
-            Spacer(Modifier.height(16.dp))
-            if (me != null) {
-                Segmented(listOf(if (ar) "أنت" else "You", if (ar) "المجموعة" else "Group"), if (mine) 0 else 1) { mine = it == 0 }
-                Spacer(Modifier.height(16.dp))
-            }
-            val who = if (mine) me else null
-            val done = if (who != null) group.doneBy(who) else group.doneCount
-            PaperCard {
-                Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProgressRing(done, GroupKhatmah.JUZ_COUNT, ar, 112.dp, 10.dp, 26.sp)
-                    Spacer(Modifier.width(24.dp))
-                    Column {
-                        Text(if (who != null) (if (ar) "تقدّمك" else "Your progress") else (if (ar) "تقدّم المجموعة" else "Group progress"), color = Garden.inkSoft, fontSize = 15.sp)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("$done / ${GroupKhatmah.JUZ_COUNT}", color = Garden.ink, fontSize = 34.sp, fontFamily = display(ar))
-                            Spacer(Modifier.width(8.dp))
-                            Image(painterResource(PLANTS[1]), null, Modifier.size(28.dp))
+    val room = dockRoom()
+    Box(Modifier.fillMaxSize()) {
+        Painting(R.drawable.khatmah_garden_bg, veil = 0.78f, bias = -0.6f)
+        OneScreen(Modifier.statusBarsPadding().padding(bottom = room)) {
+            TopBar(ar, onBack)
+            Column(Modifier.padding(horizontal = 24.dp)) {
+                Text(if (ar) "الإحصاءات" else "Statistics", color = Garden.ink, fontSize = 32.sp, fontFamily = display(ar))
+                Spacer(Modifier.height(12.dp))
+                if (me != null) {
+                    Segmented(listOf(if (ar) "أنت" else "You", if (ar) "المجموعة" else "Group"), if (mine) 0 else 1) { mine = it == 0 }
+                    Spacer(Modifier.height(12.dp))
+                }
+                val who = if (mine) me else null
+                val done = if (who != null) group.doneBy(who) else group.doneCount
+                GlassCard {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        ProgressRing(done, GroupKhatmah.JUZ_COUNT, ar, 84.dp, 8.dp, 20.sp)
+                        Spacer(Modifier.width(20.dp))
+                        Column {
+                            Text(if (who != null) (if (ar) "تقدّمك" else "Your progress") else (if (ar) "تقدّم المجموعة" else "Group progress"), color = Garden.inkSoft, fontSize = 14.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("$done / ${GroupKhatmah.JUZ_COUNT}", color = Garden.ink, fontSize = 30.sp, fontFamily = display(ar))
+                                Spacer(Modifier.width(8.dp))
+                                Image(painterResource(PLANTS[1]), null, Modifier.size(26.dp))
+                            }
                         }
                     }
                 }
-            }
-            Spacer(Modifier.height(16.dp))
-            PaperCard {
-                Column(Modifier.padding(20.dp)) {
-                    Text(if (ar) "مسار الختم" else "Completion trend", color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                    Text(if (ar) "الأجزاء المختومة خلال آخر ٧ أيام" else "Finished juz over the last 7 days", color = Garden.inkSoft, fontSize = 13.sp)
-                    Spacer(Modifier.height(16.dp))
-                    TrendChart(group, who, ar)
+                Spacer(Modifier.height(12.dp))
+                GlassCard {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(if (ar) "مسار الختم" else "Completion trend", color = Garden.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text(if (ar) "الأجزاء المختومة خلال آخر ٧ أيام" else "Finished juz over the last 7 days", color = Garden.inkSoft, fontSize = 13.sp)
+                        Spacer(Modifier.height(12.dp))
+                        TrendChart(group, who, ar)
+                    }
                 }
-            }
-            Spacer(Modifier.height(16.dp))
-            PaperCard {
-                Column(Modifier.padding(20.dp)) {
-                    Text(if (ar) "حسب الحالة" else "By status", color = Garden.ink, fontSize = 17.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(16.dp))
-                    val reading = group.readingCount
-                    val notStarted = GroupKhatmah.JUZ_COUNT - group.doneCount - reading
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Donut(listOf(group.doneCount to Garden.accent, reading to Garden.clay, notStarted to Garden.ink.copy(alpha = 0.12f)), 112.dp)
-                        Spacer(Modifier.width(24.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Spacer(Modifier.height(12.dp))
+                GlassCard {
+                    Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        val reading = group.readingCount
+                        val notStarted = GroupKhatmah.JUZ_COUNT - group.doneCount - reading
+                        Donut(listOf(group.doneCount to Garden.accent, reading to Garden.clay, notStarted to Garden.ink.copy(alpha = 0.14f)), 84.dp)
+                        Spacer(Modifier.width(20.dp))
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(if (ar) "حسب الحالة" else "By status", color = Garden.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                             LegendRow(Garden.accent, if (ar) "مختوم" else "Completed", group.doneCount)
                             LegendRow(Garden.clay, if (ar) "قيد القراءة" else "In progress", reading)
-                            LegendRow(Garden.ink.copy(alpha = 0.18f), if (ar) "لم يبدأ" else "Not started", notStarted)
+                            LegendRow(Garden.ink.copy(alpha = 0.2f), if (ar) "لم يبدأ" else "Not started", notStarted)
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(96.dp))
-            Spacer(Modifier.navigationBarsPadding())
         }
     }
 }
 
-/** Cumulative finished juz per day for the last 7 days (all members, or one). */
+/** Cumulative finished juz per day for the last 7 days (all members, or one). Follows the reading direction. */
 @Composable
 private fun TrendChart(group: GroupKhatmah, who: String?, ar: Boolean) {
     val zone = ZoneId.systemDefault()
@@ -757,13 +787,13 @@ private fun TrendChart(group: GroupKhatmah, who: String?, ar: Boolean) {
     val draw = remember(values) { Animatable(0f) }
     LaunchedEffect(values) { draw.animateTo(1f, tween(900, easing = Ease)) }
     val fmt = DateTimeFormatter.ofPattern("d MMM", Locale(if (ar) "ar" else "en"))
-    val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
-    Canvas(Modifier.fillMaxWidth().height(132.dp)) {
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val line = Garden.accent
+    val grid = Garden.ink.copy(alpha = 0.07f)
+    val dot = Garden.card
+    Canvas(Modifier.fillMaxWidth().height(88.dp)) {
         val w = size.width; val h = size.height
-        for (i in 0..3) {
-            val y = h * i / 3f
-            drawLine(Garden.ink.copy(alpha = 0.06f), Offset(0f, y), Offset(w, y), 1.dp.toPx())
-        }
+        for (i in 0..2) drawLine(grid, Offset(0f, h * i / 2f), Offset(w, h * i / 2f), 1.dp.toPx())
         val pts = values.mapIndexed { i, v -> Offset(if (rtl) w - w * i / 6f else w * i / 6f, h - h * v / top.toFloat()) }
         val shown = (pts.lastIndex * draw.value).toInt()
         val path = Path()
@@ -773,14 +803,11 @@ private fun TrendChart(group: GroupKhatmah, who: String?, ar: Boolean) {
             if (i == 0) { path.moveTo(p.x, p.y); area.moveTo(p.x, h); area.lineTo(p.x, p.y) } else { path.lineTo(p.x, p.y); area.lineTo(p.x, p.y) }
         }
         area.lineTo(pts[shown].x, h); area.close()
-        drawPath(area, Garden.accent.copy(alpha = 0.10f))
-        drawPath(path, Garden.accent, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
-        for (i in 0..shown) {
-            drawCircle(Garden.card, 5.dp.toPx(), pts[i])
-            drawCircle(Garden.accent, 3.5.dp.toPx(), pts[i])
-        }
+        drawPath(area, line.copy(alpha = 0.12f))
+        drawPath(path, line, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+        for (i in 0..shown) { drawCircle(dot, 5.dp.toPx(), pts[i]); drawCircle(line, 3.5.dp.toPx(), pts[i]) }
     }
-    Spacer(Modifier.height(8.dp))
+    Spacer(Modifier.height(6.dp))
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         days.filterIndexed { i, _ -> i % 2 == 0 }.forEach { Text(fmt.format(it), color = Garden.inkMuted, fontSize = 11.sp) }
     }
@@ -792,7 +819,7 @@ private fun Donut(parts: List<Pair<Int, Color>>, size: Dp) {
     val grow = remember { Animatable(0f) }
     LaunchedEffect(Unit) { grow.animateTo(1f, tween(800, easing = Ease)) }
     Canvas(Modifier.size(size)) {
-        val stroke = 16.dp.toPx()
+        val stroke = 14.dp.toPx()
         val inset = stroke / 2
         val arc = Size(this.size.width - stroke, this.size.height - stroke)
         var start = -90f
@@ -816,44 +843,42 @@ private fun LegendRow(color: Color, label: String, n: Int) {
 
 @Composable
 private fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(24.dp)).background(Garden.ink.copy(alpha = 0.06f)).padding(4.dp)) {
+    Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(23.dp)).background(Garden.glass).padding(4.dp)) {
         options.forEachIndexed { i, label ->
             val on = i == selected
             Box(
-                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(20.dp)).background(if (on) Garden.card else Color.Transparent)
+                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(19.dp)).background(if (on) Garden.accentSoft else Color.Transparent)
                     .clickable { onSelect(i) },
                 contentAlignment = Alignment.Center,
-            ) { Text(label, color = if (on) Garden.ink else Garden.inkSoft, fontSize = 15.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal) }
+            ) { Text(label, color = if (on) Garden.accentInk else Garden.inkSoft, fontSize = 15.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal) }
         }
     }
 }
 
-/** The bar under the three tabs. */
+/** Emran's floating dock, in the garden's paper: a capsule above the gesture bar, the current tab in a soft pill. */
 @Composable
-private fun TabBar(selected: Int, ar: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
+private fun FloatingDock(selected: Int, ar: Boolean, modifier: Modifier, onSelect: (Int) -> Unit) {
     val tabs = listOf(
         Icons.Outlined.LocalFlorist to (if (ar) "الحديقة" else "Garden"),
         Icons.Outlined.Group to (if (ar) "الأصدقاء" else "Friends"),
         Icons.Outlined.BarChart to (if (ar) "الإحصاءات" else "Stats"),
     )
-    Column(modifier.fillMaxWidth().background(Garden.card)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Garden.hairline))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 12.dp, vertical = 8.dp)) {
-            tabs.forEachIndexed { i, (icon, label) ->
-                val on = i == selected
-                Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) }
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
-                        Modifier.height(32.dp).width(64.dp).clip(CircleShape).background(if (on) Garden.accentSoft else Color.Transparent),
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(icon, null, tint = if (on) Garden.accentInk else Garden.inkMuted, modifier = Modifier.size(22.dp)) }
-                    Spacer(Modifier.height(4.dp))
-                    Text(label, color = if (on) Garden.ink else Garden.inkMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
-                }
+    val shape = RoundedCornerShape(34.dp)
+    Row(
+        modifier.navigationBarsPadding().padding(horizontal = 24.dp).padding(bottom = 12.dp).fillMaxWidth().height(68.dp)
+            .shadow(16.dp, shape, ambientColor = Color.Black.copy(alpha = 0.18f), spotColor = Color.Black.copy(alpha = 0.18f))
+            .clip(shape).background(Garden.glass).border(1.dp, Garden.hairline, shape).padding(6.dp),
+    ) {
+        tabs.forEachIndexed { i, (icon, label) ->
+            val on = i == selected
+            val bg by animateFloatAsState(if (on) 1f else 0f, tween(220, easing = Ease), label = "dockPill")
+            Column(
+                Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Garden.accentSoft.copy(alpha = bg))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(i) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+            ) {
+                Icon(icon, null, tint = if (on) Garden.accentInk else Garden.inkMuted, modifier = Modifier.size(22.dp))
+                Text(label, color = if (on) Garden.ink else Garden.inkMuted, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal)
             }
         }
     }
@@ -861,7 +886,7 @@ private fun TabBar(selected: Int, ar: Boolean, modifier: Modifier, onSelect: (In
 
 /* ================================================================ juz page + completion */
 
-/** One juz, full screen: the plant in its halo, where it stands, the one action, and its history. */
+/** One juz, one screen: the plant in its halo, where it stands, the one action, and its history. */
 @Composable
 private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit, onSet: (JuzState) -> Unit) {
     BackHandler(onBack = onBack)
@@ -870,14 +895,17 @@ private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, m
     val byMe = mark?.by == me
     val who = mark?.let { names[it.by] }
     Box(Modifier.fillMaxSize().background(Garden.paper).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-                GardenIconButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onClick = onBack)
-                Text(if (ar) "الجزء $juz" else "Juz $juz", color = Garden.ink, fontSize = 28.sp, fontFamily = display(ar), modifier = Modifier.align(Alignment.Center))
+        Painting(R.drawable.khatmah_garden_bg, veil = 0.8f, bias = 0.9f)
+        OneScreen(Modifier.statusBarsPadding().navigationBarsPadding()) {
+            Box(Modifier.fillMaxWidth()) {
+                TopBar(ar, onBack)
+                Text(
+                    if (ar) "الجزء $juz" else "Juz $juz", color = Garden.ink, fontSize = 28.sp, fontFamily = display(ar),
+                    modifier = Modifier.align(Alignment.Center),
+                )
             }
-            // The plant in a soft halo, leaves at its feet.
-            Box(Modifier.fillMaxWidth().height(340.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(280.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Garden.accentSoft, Garden.accentSoft.copy(alpha = 0.5f), Garden.paper))))
+            Box(Modifier.fillMaxWidth().height(320.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(260.dp).clip(CircleShape).background(Brush.radialGradient(listOf(Garden.accentSoft, Garden.accentSoft.copy(alpha = 0.5f), Color.Transparent))))
                 AnimatedContent(
                     targetState = state,
                     transitionSpec = {
@@ -888,30 +916,30 @@ private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, m
                 ) { s ->
                     when (s) {
                         JuzState.NONE -> Image(painterResource(R.drawable.khatmah_seed), null, Modifier.width(170.dp).height(70.dp).offset(y = 24.dp))
-                        JuzState.READING -> Image(painterResource(R.drawable.khatmah_seedling), null, Modifier.width(280.dp).height(176.dp).offset(y = 30.dp))
-                        JuzState.DONE -> Image(painterResource(R.drawable.khatmah_flower), null, Modifier.size(260.dp))
+                        JuzState.READING -> Image(painterResource(R.drawable.khatmah_seedling), null, Modifier.width(270.dp).height(170.dp).offset(y = 24.dp))
+                        JuzState.DONE -> Image(painterResource(R.drawable.khatmah_flower), null, Modifier.size(240.dp))
                     }
                 }
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                    Image(painterResource(R.drawable.khatmah_corner_bl), null, Modifier.weight(1f).height(96.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
+                    Image(painterResource(R.drawable.khatmah_corner_bl), null, Modifier.weight(1f).height(84.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
                     Spacer(Modifier.width(120.dp))
-                    Image(painterResource(R.drawable.khatmah_corner_br), null, Modifier.weight(1f).height(96.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+                    Image(painterResource(R.drawable.khatmah_corner_br), null, Modifier.weight(1f).height(84.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
                 }
             }
-            Column(Modifier.padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 val (pill, pillOn) = when (state) {
                     JuzState.NONE -> (if (ar) "لم يبدأ" else "Not started") to false
                     JuzState.READING -> (if (ar) "قيد القراءة" else "In progress") to true
                     JuzState.DONE -> (if (ar) "مختوم" else "Completed") to true
                 }
                 Row(
-                    Modifier.clip(CircleShape).background(if (pillOn) Garden.accentSoft else Garden.ink.copy(alpha = 0.06f)).padding(horizontal = 16.dp, vertical = 8.dp),
+                    Modifier.clip(CircleShape).background(if (pillOn) Garden.accentSoft else Garden.glass).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (pillOn) { Image(painterResource(if (state == JuzState.DONE) PLANTS[3] else PLANTS[1]), null, Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
+                    if (pillOn) { Image(painterResource(if (state == JuzState.DONE) PLANTS[3] else PLANTS[2]), null, Modifier.size(22.dp)); Spacer(Modifier.width(8.dp)) }
                     Text(pill, color = if (pillOn) Garden.accentInk else Garden.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
                 Text(
                     when {
                         state == JuzState.READING && byMe -> if (ar) "واصل، أنت على الطريق" else "Keep going, you're on track"
@@ -921,24 +949,21 @@ private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, m
                     },
                     color = Garden.inkSoft, fontSize = 16.sp, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(28.dp))
+                Spacer(Modifier.height(24.dp))
                 if (me == null) {
                     Text(if (ar) "انضم إلى المجموعة لتحدّد الأجزاء" else "Join the group to mark juz", color = Garden.inkSoft, fontSize = 15.sp)
                 } else when (state) {
                     JuzState.NONE -> GardenButton(if (ar) "سأقرأ هذا الجزء" else "Start reading", onClick = { onSet(JuzState.READING) }, icon = Icons.Outlined.LocalFlorist, modifier = Modifier.fillMaxWidth())
                     JuzState.READING -> {
                         GardenButton(if (ar) "ختمت هذا الجزء" else "Mark as complete", onClick = { onSet(JuzState.DONE) }, icon = Icons.Filled.Check, modifier = Modifier.fillMaxWidth())
-                        if (byMe) {
-                            Spacer(Modifier.height(8.dp))
-                            TextLink(if (ar) "تراجع عن القراءة" else "Stop reading") { onSet(JuzState.NONE) }
-                        }
+                        if (byMe) TextLink(if (ar) "تراجع عن القراءة" else "Stop reading") { onSet(JuzState.NONE) }
                     }
                     JuzState.DONE -> GardenButton(if (ar) "لم يكتمل بعد" else "Mark as not finished", onClick = { onSet(JuzState.NONE) }, primary = false, modifier = Modifier.fillMaxWidth())
                 }
                 if (mark != null) {
-                    Spacer(Modifier.height(20.dp))
-                    PaperCard {
-                        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.height(16.dp))
+                    GlassCard {
+                        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Outlined.Schedule, null, tint = Garden.inkSoft, modifier = Modifier.size(22.dp))
                             Spacer(Modifier.width(14.dp))
                             Column(Modifier.weight(1f)) {
@@ -949,13 +974,12 @@ private fun JuzPage(juz: Int, group: GroupKhatmah, names: Map<String, String>, m
                         }
                     }
                 }
-                Spacer(Modifier.height(32.dp))
             }
         }
     }
 }
 
-/** A juz was just finished: the flower inside an arch, the du'a, and sharing the new garden. */
+/** A juz was just finished: the flower inside an arch, the du'a, and sharing the new garden. One screen. */
 @Composable
 private fun Celebration(juz: Int, complete: Boolean, ar: Boolean, copied: Boolean, onShare: () -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
@@ -966,13 +990,11 @@ private fun Celebration(juz: Int, complete: Boolean, ar: Boolean, copied: Boolea
         delay(300); words.animateTo(1f, tween(450, easing = Ease))
     }
     Box(Modifier.fillMaxSize().background(Garden.paper).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) {
-        Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(24.dp))
-            // The arch: a pointed window of light, the flower opening inside it, branches at its feet.
-            Box(Modifier.width(280.dp).height(340.dp), contentAlignment = Alignment.BottomCenter) {
+        Painting(R.drawable.khatmah_welcome_bg, veil = 0.7f)
+        OneScreen(Modifier.statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp), center = true) {
+            val archFill = Brush.verticalGradient(listOf(Garden.card, Garden.accentSoft))
+            val archLine = Garden.gold
+            Box(Modifier.width(260.dp).height(310.dp), contentAlignment = Alignment.BottomCenter) {
                 Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = open.value }) {
                     val w = size.width; val h = size.height
                     val arch = Path().apply {
@@ -981,53 +1003,49 @@ private fun Celebration(juz: Int, complete: Boolean, ar: Boolean, copied: Boolea
                         cubicTo(w * 0.66f, h * 0.07f, w, h * 0.16f, w, h * 0.42f)
                         lineTo(w, h); close()
                     }
-                    drawPath(arch, Brush.verticalGradient(listOf(Garden.card, Garden.accentSoft.copy(alpha = 0.7f))))
-                    drawPath(arch, Garden.gold, style = Stroke(1.5.dp.toPx()))
+                    drawPath(arch, archFill)
+                    drawPath(arch, archLine, style = Stroke(1.5.dp.toPx()))
                 }
                 Image(
                     painterResource(R.drawable.khatmah_flower), null,
-                    Modifier.padding(bottom = 24.dp).size(240.dp).graphicsLayer {
+                    Modifier.padding(bottom = 22.dp).size(220.dp).graphicsLayer {
                         val k = 0.6f + 0.4f * open.value
                         scaleX = k; scaleY = k; alpha = open.value; transformOrigin = TransformOrigin(0.5f, 0.92f)
                     },
                 )
-                Row(Modifier.fillMaxWidth().offset(y = 16.dp), verticalAlignment = Alignment.Bottom) {
-                    Image(painterResource(R.drawable.khatmah_corner_bl), null, Modifier.weight(1f).height(84.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
-                    Spacer(Modifier.width(80.dp))
-                    Image(painterResource(R.drawable.khatmah_corner_br), null, Modifier.weight(1f).height(84.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
+                Row(Modifier.fillMaxWidth().offset(y = 14.dp), verticalAlignment = Alignment.Bottom) {
+                    Image(painterResource(R.drawable.khatmah_corner_bl), null, Modifier.weight(1f).height(76.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
+                    Spacer(Modifier.width(70.dp))
+                    Image(painterResource(R.drawable.khatmah_corner_br), null, Modifier.weight(1f).height(76.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomEnd)
                 }
             }
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(28.dp))
             Column(
-                Modifier.graphicsLayer { alpha = words.value; translationY = (1f - words.value) * 16.dp.toPx() },
+                Modifier.fillMaxWidth().graphicsLayer { alpha = words.value; translationY = (1f - words.value) * 16.dp.toPx() },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Text(
                     if (complete) (if (ar) "اكتملت الختمة" else "Khatmah complete") else (if (ar) "ختمت الجزء $juz" else "Juz $juz completed"),
-                    color = Garden.ink, fontSize = 36.sp, fontFamily = display(ar), textAlign = TextAlign.Center,
+                    color = Garden.ink, fontSize = 34.sp, fontFamily = display(ar), textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     if (complete) (if (ar) "تقبّل الله منكم جميعاً" else "May Allah accept it from all of you") else (if (ar) "تقبّل الله منك" else "May Allah accept it from you"),
                     color = Garden.inkSoft, fontSize = 17.sp, textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.height(28.dp))
-                PaperCard {
-                    Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(
-                            if (ar) "شارك تقدّمك مع أصدقائك" else "Share your progress with your friends",
-                            color = Garden.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
-                        )
-                        Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(24.dp))
+                GlassCard {
+                    Column(Modifier.fillMaxWidth().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(if (ar) "شارك تقدّمك مع أصدقائك" else "Share your progress with your friends", color = Garden.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+                        Spacer(Modifier.height(12.dp))
                         GardenButton(
                             if (copied) (if (ar) "تم نسخ الكود" else "Code copied") else (if (ar) "مشاركة" else "Share"),
                             onClick = onShare, icon = if (copied) Icons.Filled.Check else Icons.Outlined.ContentCopy, modifier = Modifier.fillMaxWidth(),
                         )
                     }
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(4.dp))
                 TextLink(if (ar) "متابعة" else "Continue", underline = true, onClick = onClose)
-                Spacer(Modifier.height(24.dp))
             }
         }
     }
@@ -1035,9 +1053,18 @@ private fun Celebration(juz: Int, complete: Boolean, ar: Boolean, copied: Boolea
 
 /* ================================================================ pieces */
 
-/** Cream page that keeps dark status-bar icons and hides the tab dock while it is open; one gentle entrance. */
+/**
+ * The garden page: picks the light or night look (auto follows Emran's sky), keeps the status-bar icons readable,
+ * hides the tab dock while open, and enters with one gentle fade and rise.
+ */
 @Composable
 private fun PaperPage(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    GardenLook.load(context)
+    val skyNight = LocalSky.current.darkInk < 0.5f
+    val dark = when (GardenLook.mode) { GardenMode.AUTO -> skyNight; GardenMode.LIGHT -> false; GardenMode.DARK -> true }
+    if (gardenDark != dark) gardenDark = dark
+    if (PaperBars.darkIcons == dark) PaperBars.darkIcons = !dark
     val dock = io.github.sammynashed.emran.LocalDockVisible.current
     DisposableEffect(Unit) {
         PaperBars.requests++
@@ -1051,20 +1078,60 @@ private fun PaperPage(content: @Composable () -> Unit) {
     }
 }
 
+/** A painting filling the screen, softened with a wash of paper so cards and text read on it ([veil] 0..1). */
 @Composable
-private fun TopBar(ar: Boolean, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+private fun Painting(res: Int, veil: Float, bias: Float = 0f) {
+    Box(Modifier.fillMaxSize()) {
+        Image(painterResource(res), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = BiasAlignment(0f, bias))
+        Box(Modifier.fillMaxSize().background(Garden.night))
+        Box(Modifier.fillMaxSize().background(Garden.paper.copy(alpha = veil)))
+    }
+}
+
+/**
+ * One screen: the content is laid out to fit. Only when a very large system font makes it taller than the
+ * phone does it scroll, so nothing is ever cut off.
+ */
+@Composable
+private fun OneScreen(modifier: Modifier = Modifier, center: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(modifier)) {
+        val min = maxHeight
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Column(
+                Modifier.fillMaxWidth().then(if (center) Modifier.height(min) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = if (center) Arrangement.Center else Arrangement.Top,
+                content = content,
+            )
+        }
+    }
+}
+
+/** Back on the start side, any [actions] and the light/dark switch on the end side. */
+@Composable
+private fun TopBar(ar: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+    val context = LocalContext.current
+    Row(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         GardenIconButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onClick = onBack)
+        Spacer(Modifier.weight(1f))
+        actions()
+        Spacer(Modifier.width(8.dp))
+        val (icon, label) = when (GardenLook.mode) {
+            GardenMode.AUTO -> Icons.Outlined.BrightnessAuto to (if (ar) "المظهر: تلقائي مع السماء" else "Look: auto, follows the sky")
+            GardenMode.LIGHT -> Icons.Outlined.LightMode to (if (ar) "المظهر: فاتح" else "Look: light")
+            GardenMode.DARK -> Icons.Outlined.DarkMode to (if (ar) "المظهر: داكن" else "Look: dark")
+        }
+        GardenIconButton(icon, label, onClick = { GardenLook.next(context) })
     }
 }
 
 /** Three mascots leaning together: the friends of a garden. */
 @Composable
-private fun MascotCluster(avatars: List<Int> = listOf(1, 6, 7)) {
-    Row(horizontalArrangement = Arrangement.spacedBy((-14).dp), verticalAlignment = Alignment.Bottom) {
-        avatars.forEachIndexed { i, a ->
-            Mascot(a, if (avatars.size == 3 && i == 1) 76.dp else 60.dp, ring = true, ringColor = Garden.card, ringWidth = 3.dp)
-        }
+private fun MascotCluster(avatars: List<Int> = listOf(1, 6, 7), small: Boolean = false) {
+    val big = if (small) 56.dp else 76.dp
+    val side = if (small) 44.dp else 60.dp
+    Row(horizontalArrangement = Arrangement.spacedBy((-12).dp), verticalAlignment = Alignment.Bottom) {
+        avatars.forEachIndexed { i, a -> Mascot(a, if (avatars.size == 3 && i == 1) big else side, ring = true, ringColor = Garden.card, ringWidth = 2.5.dp) }
     }
 }
 
@@ -1095,13 +1162,15 @@ private fun ProgressRing(done: Int, total: Int, ar: Boolean, size: Dp, stroke: D
     val target = done.toFloat() / total.coerceAtLeast(1)
     val ring = remember { Animatable(0f) }
     LaunchedEffect(target) { delay(150); ring.animateTo(target, tween(900, easing = Ease)) }
+    val track = Garden.ink.copy(alpha = 0.1f)
+    val fill = Garden.accent
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val s = stroke.toPx()
             val inset = s / 2
             val arc = Size(this.size.width - s, this.size.height - s)
-            drawArc(Garden.ink.copy(alpha = 0.08f), -90f, 360f, false, Offset(inset, inset), arc, style = Stroke(s))
-            if (ring.value > 0f) drawArc(Garden.accent, -90f, 360f * ring.value, false, Offset(inset, inset), arc, style = Stroke(s, cap = StrokeCap.Round))
+            drawArc(track, -90f, 360f, false, Offset(inset, inset), arc, style = Stroke(s))
+            if (ring.value > 0f) drawArc(fill, -90f, 360f * ring.value, false, Offset(inset, inset), arc, style = Stroke(s, cap = StrokeCap.Round))
         }
         Text("${100 * done / total.coerceAtLeast(1)}%", color = Garden.ink, fontSize = label, fontFamily = display(ar))
     }
@@ -1112,11 +1181,12 @@ private fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, color = Garden.ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, modifier = modifier)
 }
 
+/** A paper card resting on a painting. */
 @Composable
-private fun PaperCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+private fun GlassCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).then(modifier)
-            .background(Garden.card).border(1.dp, Garden.hairline, RoundedCornerShape(22.dp)),
+        Modifier.fillMaxWidth().then(modifier).clip(RoundedCornerShape(22.dp))
+            .background(Garden.glass).border(1.dp, Garden.hairline, RoundedCornerShape(22.dp)),
     ) { content() }
 }
 
@@ -1137,27 +1207,24 @@ private fun GardenButton(label: String, onClick: () -> Unit, modifier: Modifier 
     val shape = RoundedCornerShape(28.dp)
     Row(
         modifier.scale(scale).height(56.dp).clip(shape)
-            .background(if (!primary) Color.Transparent else if (enabled) Garden.accent else Garden.ink.copy(alpha = 0.12f))
+            .background(if (!primary) Garden.glass else if (enabled) Garden.accent else Garden.ink.copy(alpha = 0.12f))
             .then(if (!primary) Modifier.border(1.dp, Garden.ink.copy(alpha = 0.18f), shape) else Modifier)
             .clickable(enabled = enabled, interactionSource = source, indication = null, onClick = onClick)
             .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (!primary) Garden.ink else if (enabled) Color.White else Garden.inkMuted
+        val tint = if (!primary) Garden.ink else if (enabled) Garden.onAccent else Garden.inkMuted
         if (icon != null) { Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(8.dp)) }
         Text(label, color = tint, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
-private fun GardenIconButton(icon: ImageVector, description: String, onClick: () -> Unit, filled: Boolean = false) {
+private fun GardenIconButton(icon: ImageVector, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(48.dp).clip(CircleShape)
-            .background(if (filled) Garden.accent else Garden.card.copy(alpha = 0.92f))
-            .then(if (filled) Modifier else Modifier.border(1.dp, Garden.hairline, CircleShape))
-            .clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).background(Garden.glass).border(1.dp, Garden.hairline, CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, description, tint = if (filled) Color.White else Garden.ink, modifier = Modifier.size(22.dp)) }
+    ) { Icon(icon, description, tint = Garden.ink, modifier = Modifier.size(22.dp)) }
 }
 
 /** The code box on the Join card: type or paste; a paste button at its end. */
@@ -1207,7 +1274,7 @@ private fun PaperSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.(
     LaunchedEffect(Unit) { rise.animateTo(0f, tween(320, easing = Ease)) }
     Box(Modifier.fillMaxSize()) {
         Box(
-            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - rise.value }.background(Color.Black.copy(alpha = 0.32f))
+            Modifier.fillMaxSize().graphicsLayer { alpha = 1f - rise.value }.background(Color.Black.copy(alpha = 0.36f))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
         )
         Column(
@@ -1232,29 +1299,27 @@ private fun MemberSheet(ar: Boolean, join: Boolean, onDismiss: () -> Unit, onSub
     var error by remember { mutableStateOf<String?>(null) }
     val ready = (join || groupName.isNotBlank()) && myName.isNotBlank() && avatar != null
     PaperSheet(onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            Text(
-                if (join) (if (ar) "من أنت في الحديقة؟" else "Who are you in the garden?") else (if (ar) "مجموعة جديدة" else "New group"),
-                color = Garden.ink, fontSize = 28.sp, fontFamily = display(ar),
-            )
-            Spacer(Modifier.height(20.dp))
-            if (!join) {
-                GardenField(groupName, { groupName = it }, if (ar) "اسم المجموعة" else "Group name")
-                Spacer(Modifier.height(12.dp))
-            }
-            GardenField(myName, { myName = it; error = null }, if (ar) "اسمك" else "Your name")
-            error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Garden.warn, fontSize = 14.sp) }
-            Spacer(Modifier.height(20.dp))
-            Text(if (ar) "اختر رفيقك" else "Pick your companion", color = Garden.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(
+            if (join) (if (ar) "من أنت في الحديقة؟" else "Who are you in the garden?") else (if (ar) "مجموعة جديدة" else "New group"),
+            color = Garden.ink, fontSize = 28.sp, fontFamily = display(ar),
+        )
+        Spacer(Modifier.height(16.dp))
+        if (!join) {
+            GardenField(groupName, { groupName = it }, if (ar) "اسم المجموعة" else "Group name")
             Spacer(Modifier.height(12.dp))
-            MascotPicker(selected = avatar, onPick = { avatar = it })
-            Spacer(Modifier.height(24.dp))
-            GardenButton(
-                if (join) (if (ar) "انضمام" else "Join") else (if (ar) "إنشاء" else "Create"),
-                onClick = { error = onSubmit(groupName.trim(), myName.trim(), avatar ?: 0) },
-                enabled = ready, modifier = Modifier.fillMaxWidth(),
-            )
         }
+        GardenField(myName, { myName = it; error = null }, if (ar) "اسمك" else "Your name")
+        error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Garden.warn, fontSize = 14.sp) }
+        Spacer(Modifier.height(16.dp))
+        Text(if (ar) "اختر رفيقك" else "Pick your companion", color = Garden.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(12.dp))
+        MascotPicker(selected = avatar, onPick = { avatar = it })
+        Spacer(Modifier.height(20.dp))
+        GardenButton(
+            if (join) (if (ar) "انضمام" else "Join") else (if (ar) "إنشاء" else "Create"),
+            onClick = { error = onSubmit(groupName.trim(), myName.trim(), avatar ?: 0) },
+            enabled = ready, modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -1307,7 +1372,7 @@ private fun ConfirmSheet(ar: Boolean, title: String, body: String, confirm: Stri
             Box(
                 Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(28.dp)).background(Garden.warn).clickable(onClick = onConfirm),
                 contentAlignment = Alignment.Center,
-            ) { Text(confirm, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
+            ) { Text(confirm, color = Garden.onAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
         }
     }
 }
