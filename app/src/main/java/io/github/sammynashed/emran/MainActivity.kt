@@ -1,5 +1,6 @@
 package io.github.sammynashed.emran
 
+import androidx.compose.ui.layout.layout
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -228,12 +229,10 @@ class MainActivity : ComponentActivity() {
                             ) { paddingValues ->
                                 val dockVisible = LocalDockVisible.current.value
 
-                                // The group khatmah garden paints behind the status and gesture bars itself.
-                                val paperRoute = currentRoute?.startsWith("khatmah_") == true
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(if (paperRoute) androidx.compose.foundation.layout.PaddingValues(0.dp) else paddingValues)
+                                        .padding(paddingValues)
                                 ) {
                              if (isLandscape && dockVisible) {
                                 LandscapeSideDock(
@@ -550,18 +549,24 @@ class MainActivity : ComponentActivity() {
                                     }
 
                                     composable("khatmah_groups") {
+                                        // The garden paints behind the status and gesture bars: it bleeds past the container's
+                                        // padding. The padding itself never changes, so nothing jumps while a screen slides out.
+                                        androidx.compose.foundation.layout.Box(Modifier.bleed(paddingValues)) {
                                         io.github.sammynashed.emran.ui.screens.GroupKhatmahListScreen(
                                             lang = currentLanguage,
                                             onBack = { navController.popBackStack() },
                                             onOpen = { id -> navController.navigate("khatmah_group/$id") },
                                         )
+                                        }
                                     }
                                     composable("khatmah_group/{groupId}") { entry ->
+                                        androidx.compose.foundation.layout.Box(Modifier.bleed(paddingValues)) {
                                         io.github.sammynashed.emran.ui.screens.GroupKhatmahDetailScreen(
                                             lang = currentLanguage,
                                             groupId = entry.arguments?.getString("groupId").orEmpty(),
                                             onBack = { navController.popBackStack() },
                                         )
+                                        }
                                     }
 
                                     composable("adhan_behavior") {
@@ -845,3 +850,17 @@ private fun LandscapeSideDock(
 
 /** The curve every screen move uses: quick off the mark, long soft landing (Material "emphasized decelerate"). */
 private val NavEase = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** Lays the content out over the given padding as well (edge to edge), without changing the parent's layout. */
+private fun Modifier.bleed(p: androidx.compose.foundation.layout.PaddingValues): Modifier = this.then(
+    Modifier.layout { measurable, c ->
+        val l = p.calculateLeftPadding(layoutDirection).roundToPx()
+        val r = p.calculateRightPadding(layoutDirection).roundToPx()
+        val t = p.calculateTopPadding().roundToPx()
+        val b = p.calculateBottomPadding().roundToPx()
+        val placeable = measurable.measure(
+            androidx.compose.ui.unit.Constraints.fixed(c.maxWidth + l + r, c.maxHeight + t + b),
+        )
+        layout(c.maxWidth, c.maxHeight) { placeable.place(-l, -t) }
+    },
+)
