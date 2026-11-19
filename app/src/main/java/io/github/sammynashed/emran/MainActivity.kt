@@ -337,6 +337,7 @@ class MainActivity : ComponentActivity() {
                                                     onOpenReciters = { navController.navigate("reciters") { launchSingleTop = true } },
                                                     onOpenSaved = { navController.navigate("bookmarks?tab=quran") { launchSingleTop = true } },
                                                     onOpenGroupKhatmah = { navController.navigate("khatmah_groups") { launchSingleTop = true } },
+                                                    onOpenMyKhatmah = { navController.navigate("khatmah_mine") { launchSingleTop = true } },
                                                     onMakeVideo = { s, a ->
                                                         activeTabRoute = "quran"
                                                         navController.navigate(if (s != null) "quran_video?surah=$s&ayah=${a ?: 1}" else "quran_video") { launchSingleTop = true }
@@ -556,11 +557,33 @@ class MainActivity : ComponentActivity() {
                                         // The garden paints behind the status and gesture bars: it bleeds past the container's
                                         // padding. The padding itself never changes, so nothing jumps while a screen slides out.
                                         androidx.compose.foundation.layout.Box(Modifier.bleed(paddingValues)) {
+                                        val juzRead by quranViewModel.juzRead.collectAsState()
+                                        LaunchedEffect(Unit) { quranViewModel.refreshKhatmah() }
                                         io.github.sammynashed.emran.ui.screens.GroupKhatmahListScreen(
                                             lang = currentLanguage,
                                             onBack = { navController.popBackStack() },
                                             onOpen = { id -> navController.navigate("khatmah_group/$id") },
+                                            mine = juzRead,
+                                            onOpenMine = { navController.navigate("khatmah_mine") },
                                         )
+                                        }
+                                    }
+                                    composable("khatmah_mine") {
+                                        androidx.compose.foundation.layout.Box(Modifier.bleed(paddingValues)) {
+                                            val juzRead by quranViewModel.juzRead.collectAsState()
+                                            LaunchedEffect(Unit) { quranViewModel.refreshKhatmah() }
+                                            io.github.sammynashed.emran.ui.screens.GroupKhatmahMineScreen(
+                                                lang = currentLanguage,
+                                                juzRead = juzRead,
+                                                onBack = { navController.popBackStack() },
+                                                onOpenJuz = { juz ->
+                                                    // Straight into the muṣḥaf at the juz's first ayah, on the Qur'an tab.
+                                                    val (surah, ayah) = io.github.sammynashed.emran.data.JuzMap.START[juz - 1]
+                                                    quranViewModel.openAt(surah, ayah)
+                                                    activeTabRoute = "quran"
+                                                    navController.popBackStack("home", false)
+                                                },
+                                            )
                                         }
                                     }
                                     composable("khatmah_group/{groupId}") { entry ->

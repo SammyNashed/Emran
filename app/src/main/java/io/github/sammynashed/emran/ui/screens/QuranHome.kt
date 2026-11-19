@@ -126,6 +126,9 @@ fun QuranHomePage(
     onOpenReciters: () -> Unit = {},
     onMakeVideo: () -> Unit = {},
     onOpenGroupKhatmah: () -> Unit = {},
+    /** Per juz 0..1 of my khatmah, and the way into its garden. */
+    juzRead: List<Float> = emptyList(),
+    onOpenMyKhatmah: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ar = lang == "ar"
@@ -297,16 +300,33 @@ fun QuranHomePage(
                                 }
                             }
                             if (khatmah != null) {
-                                val frac = (khatmah.pages.toFloat() / khatmah.totalPages).coerceIn(0f, 1f)
-                                Spacer(Modifier.height(20.dp))
-                                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.14f))) {
-                                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().clip(CircleShape).background(sky.ink))
+                                // The khatmah as 30 small segments, one per juz, each filled as far as it has been read.
+                                // Tapping it opens my khatmah's garden.
+                                Spacer(Modifier.height(18.dp))
+                                Column(
+                                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpenMyKhatmah() }
+                                        .padding(vertical = 4.dp),
+                                ) {
+                                    Row(Modifier.fillMaxWidth().height(6.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        (0 until 30).forEach { j ->
+                                            val f = juzRead.getOrNull(j) ?: 0f
+                                            Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).background(sky.ink.copy(alpha = 0.14f))) {
+                                                if (f > 0f) Box(Modifier.fillMaxWidth(f.coerceIn(0f, 1f)).fillMaxHeight().clip(CircleShape).background(sky.ink.copy(alpha = if (f >= 0.999f) 1f else 0.6f)))
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.height(8.dp))
+                                    val doneJuz = juzRead.count { it >= 0.999f }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            if (ar) "ختمتي: ${khatmah.pages} من ${khatmah.totalPages} صفحة" + (if (doneJuz > 0) " · أُتمّ $doneJuz من ٣٠ جزءاً" else "")
+                                            else "My khatmah: ${khatmah.pages} of ${khatmah.totalPages} pages" + (if (doneJuz > 0) " · $doneJuz of 30 juz" else ""),
+                                            color = sky.inkSoft, fontSize = 13.sp, modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = sky.inkSoft, modifier = Modifier.size(18.dp))
+                                    }
                                 }
-                                Spacer(Modifier.height(8.dp))
-                                Text(
-                                    if (ar) "الختمة: ${khatmah.pages} من ${khatmah.totalPages} صفحة" else "Khatmah: ${khatmah.pages} of ${khatmah.totalPages} pages",
-                                    color = sky.inkSoft, fontSize = 13.sp, bypassNumerals = true,
-                                )
                             }
                         }
                     }

@@ -415,6 +415,7 @@ fun QuranScreen(
     onOpenReciters: () -> Unit = {},
     onOpenPlayer: () -> Unit = {},
     onOpenGroupKhatmah: () -> Unit = {},
+    onOpenMyKhatmah: () -> Unit = {},
     onOpenSaved: () -> Unit = {},
     /** Opens the video maker, on a given ayah (from its meaning sheet) or on the last choice (nulls). */
     onMakeVideo: (Int?, Int?) -> Unit = { _, _ -> },
@@ -604,6 +605,8 @@ fun QuranScreen(
                     onOpenSaved = onOpenSaved,
                     onOpenReciters = onOpenReciters,
                     onOpenGroupKhatmah = onOpenGroupKhatmah,
+                    juzRead = viewModel.juzRead.collectAsState().value,
+                    onOpenMyKhatmah = onOpenMyKhatmah,
                     onMakeVideo = { onMakeVideo(null, null) },
                     onOpen = { chapter, ayah ->
                         hifzMode = false

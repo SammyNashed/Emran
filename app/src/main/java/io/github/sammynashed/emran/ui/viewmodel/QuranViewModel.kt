@@ -177,21 +177,42 @@ class QuranViewModel(application: Application) : AndroidViewModel(application) {
     private val _khatmah = MutableStateFlow(Khatmah(0, 0, 604, prefs.getInt(KEY_KHATMAH_COUNT, 0)))
     val khatmah: StateFlow<Khatmah> = _khatmah
 
+    /** Per juz (index 0..29), how much of it this khatmah has read, 0..1, from the finished surahs. */
+    private val _juzRead = MutableStateFlow(List(30) { 0f })
+    val juzRead: StateFlow<List<Float>> = _juzRead
+
+    /** Opens the reader at (surah, ayah): the khatmah garden sends a juz straight to its first ayah. */
+    fun openAt(surah: Int, ayah: Int) {
+        viewModelScope.launch {
+            val chapters = cachedChapters ?: runCatching { repository.getChapters() }.getOrNull()?.also { cachedChapters = it; _allChapters.value = it }
+            chapters?.firstOrNull { it.id == surah }?.let { loadSurah(it, ayah) }
+        }
+    }
+
     /** Recounts from the saved set; pages shared by two finished surahs count once. */
     fun refreshKhatmah() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val done = prefs.getStringSet(KEY_SURAHS_DONE, emptySet())?.mapNotNull { it.toIntOrNull() } ?: emptyList()
             val pages = HashSet<Int>()
             var total = 604
+            val juzTotal = IntArray(30)
+            val juzDone = IntArray(30)
             runCatching {
                 val all = HashSet<Int>()
                 for (id in 1..TOTAL_SURAHS) {
-                    val ps = repository.getSurahVerses(id).verses.map { it.page }
+                    val verses = repository.getSurahVerses(id).verses
+                    val ps = verses.map { it.page }
                     all += ps
                     if (id in done) pages += ps
+                    for (a in 1..verses.size) {
+                        val j = io.github.sammynashed.emran.data.JuzMap.juzOf(id, a) - 1
+                        juzTotal[j]++
+                        if (id in done) juzDone[j]++
+                    }
                 }
                 total = all.size.coerceAtLeast(1)
             }
+            _juzRead.value = List(30) { if (juzTotal[it] == 0) 0f else juzDone[it].toFloat() / juzTotal[it] }
             _khatmah.value = Khatmah(done.size, pages.size, total, prefs.getInt(KEY_KHATMAH_COUNT, 0))
         }
     }
