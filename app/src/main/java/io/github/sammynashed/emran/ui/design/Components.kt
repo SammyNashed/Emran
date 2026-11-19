@@ -355,6 +355,7 @@ private fun DockRow(
     onSelect: (String) -> Unit,
     interactive: Boolean,
 ) {
+    val glassTint = LocalGlassTint.current
     Row(
         modifier = Modifier
             .fillMaxSize()
@@ -379,7 +380,7 @@ private fun DockRow(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                val tint = if (magnified) sky.ink else sky.inkSoft
+                val tint = if (magnified) (glassTint?.ink ?: sky.ink) else (glassTint?.inkSoft ?: sky.inkSoft)
                 Icon(
                     if (magnified) tab.selectedIcon else tab.icon,
                     contentDescription = if (interactive) tab.label else null,

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -104,6 +105,8 @@ import androidx.compose.material.icons.filled.LocalFlorist
 import io.github.sammynashed.emran.ui.design.DockTab
 import io.github.sammynashed.emran.ui.design.GlassDock
 import io.github.sammynashed.emran.ui.design.LocalSkyLayer
+import io.github.sammynashed.emran.ui.design.GlassTint
+import io.github.sammynashed.emran.ui.design.LocalGlassTint
 import io.github.sammynashed.emran.ui.design.LocalSkySize
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -466,7 +469,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
         saved = store.load(groupId); copied = false
     }
 
-    PaperPage(onBack) { leave ->
+    PaperPage(onBack, toPaper = true) { leave ->
         // Back from Friends or Stats returns to the Garden first (registered after the page's own exit, so it wins).
         BackHandler(enabled = tab != 0 && openJuz == null && celebrate == null) { tab = 0 }
         // The tabs are recorded into a layer that Emran's liquid-glass dock bends through its lens, exactly as it
@@ -501,6 +504,14 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit) 
                 LocalSkyLayer provides gardenLayer,
                 LocalSkySize provides rootSize,
                 LocalSky provides sky.copy(darkInk = if (gardenDark) 0f else 1f),
+                // The garden's own glass: an olive-cream film, olive ink and a warm shadow instead of the sky's navy.
+                LocalGlassTint provides if (gardenDark) GlassTint(
+                    frost = Color(0xFF1F2A18).copy(alpha = 0.62f), ink = Color(0xFFE4EDCF), inkSoft = Color(0xFFB4BE9C),
+                    shadow = Color(0xFF070A05).copy(alpha = 0.4f),
+                ) else GlassTint(
+                    frost = Color(0xFFEEF0DA).copy(alpha = 0.6f), ink = Color(0xFF3E5530), inkSoft = Color(0xFF6E7660),
+                    shadow = Color(0xFF2F3A1F).copy(alpha = 0.26f),
+                ),
             ) {
                 GlassDock(
                     tabs = listOf(
@@ -578,23 +589,22 @@ private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, copied: Boo
         val mineReading = me?.let { group.readingBy(it) }
         val nextFree = (1..GroupKhatmah.JUZ_COUNT).firstOrNull { group.state(it) == JuzState.NONE }
         val target = mineReading ?: nextFree
-        val pillTop = h - room - 52.dp - 12.dp
 
-        // The meadow: six loose rows of five, far (small) to near (full size). Offsets follow the layout
-        // direction by themselves, so juz 1 starts on the right in Arabic.
-        val farY = h * 0.5f
-        val nearY = minOf(h * 0.8f, pillTop - 26.dp)
-        for (r in 0 until 6) {
-            val t = r / 5f
+        // The meadow: five loose rows of six on the lawn only (below the gazebo's steps), far (small) to near.
+        // Offsets follow the layout direction by themselves, so juz 1 starts on the right in Arabic.
+        val farY = h * 0.665f
+        val nearY = h - room - 30.dp
+        for (r in 0 until 5) {
+            val t = r / 4f
             val rowBase = farY + (nearY - farY) * t
-            val rowGap = (nearY - farY) / 5f
-            val scale = 0.52f + 0.38f * t
-            val rowW = w * (0.66f + 0.3f * t)
+            val rowGap = (nearY - farY) / 4f
+            val scale = 0.62f + 0.4f * t
+            val rowW = w * (0.66f + 0.32f * t)
             val left = (w - rowW) / 2
-            for (i in 0 until 5) {
-                val juz = r * 5 + i + 1
-                val cx = left + rowW * ((i + 0.5f) / 5f) + rowW / 5f * (scatter(juz, 1) - 0.5f) * 0.42f
-                val baseline = rowBase + rowGap * (scatter(juz, 2) - 0.5f) * 0.36f
+            for (i in 0 until 6) {
+                val juz = r * 6 + i + 1
+                val cx = left + rowW * ((i + 0.5f) / 6f) + rowW / 6f * (scatter(juz, 1) - 0.5f) * 0.4f
+                val baseline = rowBase + rowGap * (scatter(juz, 2) - 0.5f) * 0.3f
                 val k = scale * (0.92f + 0.16f * scatter(juz, 3))
                 val mark = group.marks[juz]
                 val who = mark?.takeIf { it.state != JuzState.NONE }?.let { group.members[it.by] }
@@ -605,45 +615,45 @@ private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, copied: Boo
             }
         }
 
-        // Sky: bar, title, and the progress chip.
+        // Sky: the bar, the group's own name, one quiet line and a thin line of progress.
         Column(Modifier.fillMaxWidth().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             TopBar(ar, onBack) {
                 MemberStack(group.members.values.toList())
                 Spacer(Modifier.width(8.dp))
                 GardenIconButton(if (copied) Icons.Filled.Check else Icons.Filled.Add, if (ar) "دعوة صديق" else "Invite a friend", onClick = onShare)
             }
-            Text(if (ar) "حديقتنا" else "Our garden", color = Garden.ink, fontSize = 36.sp, fontFamily = display(ar))
-            Image(painterResource(R.drawable.khatmah_divider), null, Modifier.width(104.dp), contentScale = ContentScale.Fit)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                group.name, color = Garden.ink, fontSize = 38.sp, lineHeight = 46.sp, fontFamily = display(ar),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 32.dp),
+                style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Garden.paper.copy(alpha = 0.8f), blurRadius = 18f)),
+            )
+            Spacer(Modifier.height(6.dp))
+            val left = GroupKhatmah.JUZ_COUNT - group.doneCount
+            Text(
+                when {
+                    group.isComplete -> if (ar) "اكتملت الختمة بحمد الله" else "Khatmah complete, alhamdulillah"
+                    ar -> "خُتم ${juzLabel(group.doneCount, true)} من ٣٠ · بقي ${juzLabel(left, true)}"
+                    else -> "${group.doneCount} of 30 juz finished · $left left"
+                },
+                color = Garden.ink.copy(alpha = 0.78f), fontSize = 15.sp,
+                style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Garden.paper.copy(alpha = 0.9f), blurRadius = 14f)),
+            )
             Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.clip(CircleShape).background(Garden.glass).border(1.dp, Garden.hairline, CircleShape).padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                ProgressRing(group.doneCount, GroupKhatmah.JUZ_COUNT, ar, 40.dp, 4.dp, 10.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("${group.doneCount} / ${GroupKhatmah.JUZ_COUNT}", color = Garden.ink, fontSize = 20.sp, fontFamily = display(ar))
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    when {
-                        group.isComplete -> if (ar) "اكتملت" else "complete"
-                        group.readingCount == 0 -> if (ar) "· بقي ${juzLabel(GroupKhatmah.JUZ_COUNT - group.doneCount, true)}" else "· ${GroupKhatmah.JUZ_COUNT - group.doneCount} left"
-                        ar -> "· ${juzLabel(group.readingCount, true)} قيد القراءة"
-                        else -> "· ${group.readingCount} being read"
-                    },
-                    color = Garden.inkSoft, fontSize = 14.sp,
-                )
+            val fill = remember { Animatable(0f) }
+            val goal = group.doneCount / GroupKhatmah.JUZ_COUNT.toFloat()
+            LaunchedEffect(goal) { delay(200); fill.animateTo(goal, tween(900, easing = Ease)) }
+            Box(Modifier.width(168.dp).height(4.dp).clip(CircleShape).background(Garden.ink.copy(alpha = 0.14f))) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(fill.value).clip(CircleShape).background(Garden.accent))
             }
-            Spacer(Modifier.height(4.dp))
-            Text(group.name, color = Garden.inkSoft, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-
-        // My next juz: a small pill, not a card.
+        // My next juz: a small pill on the sky, not a card.
         if (me != null && target != null) {
+            Spacer(Modifier.height(18.dp))
             val source = remember { MutableInteractionSource() }
             val pressed by source.collectIsPressedAsState()
             val press by animateFloatAsState(if (pressed) 0.96f else 1f, tween(140, easing = Ease), label = "next")
             Row(
-                Modifier.align(Alignment.TopCenter).offset(y = pillTop).height(52.dp).scale(press)
+                Modifier.height(48.dp).scale(press)
                     .shadow(10.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.15f), spotColor = Color.Black.copy(alpha = 0.15f))
                     .clip(CircleShape).background(Garden.glass).border(1.dp, Garden.hairline, CircleShape)
                     .clickable(interactionSource = source, indication = null) { onPick(target) }
@@ -662,56 +672,64 @@ private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, copied: Boo
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = Garden.inkSoft, modifier = Modifier.size(20.dp))
             }
         }
+        }
     }
 }
 
-/** One juz in the meadow: its plant at the row's size, swaying a little, who is on it, and its number tag. */
+/**
+ * One juz in the meadow: its plant at the row's size, standing in a soft contact shadow, swaying a little; the face
+ * of whoever is reading it now; its number as quiet text with a paper halo (green once finished).
+ */
 @Composable
 private fun MeadowPlant(juz: Int, state: JuzState, avatar: Int?, scale: Float, wind: androidx.compose.runtime.State<Float>, phase: Float, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     val press by animateFloatAsState(if (pressed) 0.9f else 1f, tween(140, easing = Ease), label = "plant")
     val sways = state != JuzState.NONE
+    val shade = Color(0xFF26301A)
     Column(
         modifier.width(72.dp).clickable(interactionSource = source, indication = null, onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Box(
-            Modifier.size(60.dp * scale).graphicsLayer {
-                scaleX = press; scaleY = press
-                // A light wind: each plant leans a degree or two on its own beat, pivoting at the soil.
-                rotationZ = if (sways) kotlin.math.sin(wind.value + phase) * 1.8f * scale else 0f
-                transformOrigin = TransformOrigin(0.5f, 1f)
-            },
-            contentAlignment = Alignment.BottomCenter,
-        ) {
-            AnimatedContent(
-                targetState = state,
-                transitionSpec = {
-                    (fadeIn(tween(260, easing = Ease)) + scaleIn(tween(620, easing = Ease), initialScale = 0.4f, transformOrigin = TransformOrigin(0.5f, 1f)))
-                        .togetherWith(fadeOut(tween(180, easing = Ease)) + scaleOut(tween(220), targetScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)))
+        Box(Modifier.size(60.dp * scale), contentAlignment = Alignment.BottomCenter) {
+            // Contact shadow: the plant stands in the grass, not on top of the picture.
+            Canvas(Modifier.width(54.dp * scale).height(12.dp * scale).offset(y = 3.dp * scale)) {
+                drawOval(Brush.radialGradient(listOf(shade.copy(alpha = 0.42f), shade.copy(alpha = 0f)), center = center, radius = size.width / 2f))
+            }
+            Box(
+                Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = press; scaleY = press
+                    // A light wind: each plant leans a degree or two on its own beat, pivoting at the soil.
+                    rotationZ = if (sways) kotlin.math.sin(wind.value + phase) * 1.8f * scale else 0f
+                    transformOrigin = TransformOrigin(0.5f, 1f)
                 },
-                label = "grow",
-            ) { s ->
-                when (s) {
-                    JuzState.NONE -> Image(painterResource(R.drawable.khatmah_seed), null, Modifier.width(46.dp * scale).height(19.dp * scale))
-                    JuzState.READING -> Image(painterResource(PLANTS[2]), null, Modifier.size(60.dp * scale))
-                    JuzState.DONE -> Image(painterResource(PLANTS[3]), null, Modifier.size(60.dp * scale))
+                contentAlignment = Alignment.BottomCenter,
+            ) {
+                AnimatedContent(
+                    targetState = state,
+                    transitionSpec = {
+                        (fadeIn(tween(260, easing = Ease)) + scaleIn(tween(620, easing = Ease), initialScale = 0.4f, transformOrigin = TransformOrigin(0.5f, 1f)))
+                            .togetherWith(fadeOut(tween(180, easing = Ease)) + scaleOut(tween(220), targetScale = 0.9f, transformOrigin = TransformOrigin(0.5f, 1f)))
+                    },
+                    label = "grow",
+                ) { s ->
+                    when (s) {
+                        JuzState.NONE -> Image(painterResource(R.drawable.khatmah_seed), null, Modifier.width(46.dp * scale).height(19.dp * scale))
+                        JuzState.READING -> Image(painterResource(PLANTS[2]), null, Modifier.size(60.dp * scale))
+                        JuzState.DONE -> Image(painterResource(PLANTS[3]), null, Modifier.size(60.dp * scale))
+                    }
                 }
             }
-            if (avatar != null && state != JuzState.NONE) {
+            if (avatar != null && state == JuzState.READING) {
                 Box(Modifier.align(Alignment.TopEnd)) { Mascot(avatar, 22.dp * scale, ring = true, ringColor = Garden.onSoil, ringWidth = 1.5.dp) }
             }
         }
-        Box(
-            Modifier.size(16.dp + 8.dp * scale).clip(CircleShape).background(if (state == JuzState.DONE) Garden.accent.copy(alpha = 0.9f) else Garden.glass.copy(alpha = 0.82f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                juz.toString(), color = if (state == JuzState.DONE) Garden.onAccent else Garden.ink,
-                fontSize = (8f + 4f * scale).sp, fontWeight = FontWeight.Medium, maxLines = 1,
-            )
-        }
+        Text(
+            juz.toString(),
+            color = if (state == JuzState.DONE) Garden.accentInk else Garden.ink.copy(alpha = if (state == JuzState.NONE) 0.72f else 0.95f),
+            fontSize = (10f + 4f * scale).sp, fontWeight = if (state == JuzState.NONE) FontWeight.Normal else FontWeight.Medium,
+            style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Garden.paper, blurRadius = 10f)),
+        )
     }
 }
 
@@ -1101,45 +1119,87 @@ private fun Celebration(juz: Int, complete: Boolean, ar: Boolean, copied: Boolea
 
 /* ================================================================ pieces */
 
+/** Set when a garden page leaves for another garden page, so the next one starts on paper (no sky between). */
+private var paperHandoff = false
+
 /**
  * The garden page: picks the light or night look (auto follows Emran's sky), keeps the status-bar icons readable,
  * hides the tab dock while open, and moves the whole page: in with a fade and a small rise, out (Back, or the
- * back button) with a fade and a small settle that reveals Emran's living sky underneath, and only then the
- * route is popped. [content] gets the leave action to use as its own back.
+ * back button) with a fade and a small settle. Leaving for Emran's sky ([toPaper] false) fades the paper too, so
+ * the living sky shows through before the route pops; leaving for another garden page keeps the paper. When the
+ * look changes, the change arrives as nightfall (dusk drawn down from the top) or dawn (warm light rising).
  */
 @Composable
-private fun PaperPage(onBack: () -> Unit, content: @Composable (leave: () -> Unit) -> Unit) {
+private fun PaperPage(onBack: () -> Unit, toPaper: Boolean = false, content: @Composable (leave: () -> Unit) -> Unit) {
     val context = LocalContext.current
     GardenLook.load(context)
     val skyNight = LocalSky.current.darkInk < 0.5f
-    val dark = when (GardenLook.mode) { GardenMode.AUTO -> skyNight; GardenMode.LIGHT -> false; GardenMode.DARK -> true }
-    if (gardenDark != dark) gardenDark = dark
-    if (PaperBars.darkIcons == dark) PaperBars.darkIcons = !dark
+    val want = when (GardenLook.mode) { GardenMode.AUTO -> skyNight; GardenMode.LIGHT -> false; GardenMode.DARK -> true }
+    var first by remember { mutableStateOf(true) }
+    if (first) { gardenDark = want; first = false } // opening a page: no transition, just the right look
+    if (PaperBars.darkIcons == gardenDark) PaperBars.darkIcons = !gardenDark
     val dock = io.github.sammynashed.emran.LocalDockVisible.current
     DisposableEffect(Unit) {
         PaperBars.requests++
         dock.value = false
         onDispose { PaperBars.requests--; dock.value = true }
     }
+    val handoff = remember { paperHandoff.also { paperHandoff = false } }
     val motion = remember { Animatable(0f) }
+    val paper = remember { Animatable(if (handoff) 1f else 0f) }
     var leaving by remember { mutableStateOf(false) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
-    LaunchedEffect(Unit) { motion.animateTo(1f, tween(420, easing = Ease)) }
+    LaunchedEffect(Unit) {
+        launch { paper.animateTo(1f, tween(420, easing = Ease)) }
+        motion.animateTo(1f, tween(if (handoff) 360 else 420, easing = Ease))
+    }
     val leave: () -> Unit = {
         if (!leaving) {
             leaving = true
-            scope.launch { motion.animateTo(0f, tween(260, easing = Ease)); onBack() }
+            scope.launch {
+                if (!toPaper) launch { paper.animateTo(0f, tween(260, easing = Ease)) }
+                motion.animateTo(0f, tween(if (toPaper) 200 else 260, easing = Ease))
+                if (toPaper) paperHandoff = true
+                onBack()
+            }
         }
     }
     BackHandler(enabled = !leaving, onBack = leave)
-    Box(
-        Modifier.fillMaxSize().graphicsLayer {
-            alpha = motion.value
-            translationY = (1f - motion.value) * (if (leaving) 18.dp else 12.dp).toPx()
-            val k = if (leaving) 0.97f + 0.03f * motion.value else 1f
-            scaleX = k; scaleY = k
-        }.background(Garden.paper),
-    ) { content(leave) }
+
+    // Changing the look: a still image of the page as it was is laid over the page, which is already in its new
+    // light underneath, and dissolves slowly. Nothing else is drawn over the garden; the garden itself changes.
+    val live = rememberGraphicsLayer()
+    var still by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val dissolve = remember { Animatable(0f) }
+    LaunchedEffect(want) {
+        if (want != gardenDark) {
+            val shot = runCatching { live.toImageBitmap() }.getOrNull()
+            still = shot
+            dissolve.snapTo(1f)
+            gardenDark = want
+            if (shot != null) dissolve.animateTo(0f, tween(1100, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
+            still = null
+        }
+    }
+
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = paper.value }.background(Garden.paper)) {
+        Box(
+            Modifier.fillMaxSize()
+                .drawWithContent {
+                    live.record { this@drawWithContent.drawContent() }
+                    drawLayer(live)
+                }
+                .graphicsLayer {
+                    alpha = motion.value
+                    translationY = (1f - motion.value) * (if (leaving) 18.dp else 12.dp).toPx()
+                    val k = if (leaving) 0.97f + 0.03f * motion.value else 1f
+                    scaleX = k; scaleY = k
+                },
+        ) { content(leave) }
+        still?.let { img ->
+            Canvas(Modifier.fillMaxSize()) { drawImage(img, alpha = dissolve.value) }
+        }
+    }
 }
 
 /** A painting filling the screen, softened with a wash of paper so cards and text read on it ([veil] 0..1). */

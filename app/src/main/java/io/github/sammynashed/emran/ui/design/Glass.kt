@@ -160,6 +160,7 @@ fun GlassPanel(
         if (tier == GlassTier.LENS && Build.VERSION.SDK_INT >= 33) runCatching { LensEffect() }.getOrNull() else null
     }
     var origin by remember { mutableStateOf(Offset.Zero) }
+    val glassTint = LocalGlassTint.current
     val skyLayer = LocalSkyLayer.current
     val clock = LocalSkySlowTime.current
 
@@ -167,7 +168,7 @@ fun GlassPanel(
         modifier = modifier
             .then(if (lens) Modifier.onGloballyPositioned { origin = it.positionInRoot() } else Modifier)
             // Drawn before the clip, so the soft shadow can fall outside the glass.
-            .then(if (lens) Modifier.drawBehind { drawGlassShadow(sky, radiusPx, density.density) } else Modifier)
+            .then(if (lens) Modifier.drawBehind { drawGlassShadow(sky, radiusPx, density.density, glassTint?.shadow) } else Modifier)
             .clip(RoundedCornerShape(cornerRadius)),
     ) {
         // 1. The sky behind the glass, blurred and (on API 33+) bent at the edges.
@@ -194,7 +195,7 @@ fun GlassPanel(
             Modifier
                 .matchParentSize()
                 .drawBehind {
-                    drawFrost(sky, radiusPx, density.density, moving = !lens)
+                    drawFrost(sky, radiusPx, density.density, moving = !lens, tint = glassTint)
                     drawGlassChrome(sky, tint, radiusPx, density.density)
                 },
         )
@@ -207,16 +208,17 @@ fun GlassPanel(
  * sky shows through only faintly and text always has a calm ground, then a hairline rim.
  * Panes that move ([moving], no bent sky behind them) get a slightly denser film instead.
  */
-internal fun DrawScope.drawFrost(sky: SkyState, radiusPx: Float, density: Float, moving: Boolean = true) {
+internal fun DrawScope.drawFrost(sky: SkyState, radiusPx: Float, density: Float, moving: Boolean = true, tint: GlassTint? = null) {
     val night = Color(0xFF0A1630).copy(alpha = if (moving) 0.42f else 0.34f)
     val day = Color.White.copy(alpha = if (moving) 0.50f else 0.42f)
-    drawRect(lerp(night, day, sky.darkInk))
+    val ink = tint?.ink ?: sky.ink
+    drawRect(tint?.frost?.let { it.copy(alpha = it.alpha * (if (moving) 1.12f else 1f).coerceAtMost(1f)) } ?: lerp(night, day, sky.darkInk))
     drawRect(
-        Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.05f), Color.Transparent), startY = 0f, endY = size.height * 0.45f),
+        Brush.verticalGradient(listOf(ink.copy(alpha = 0.05f), Color.Transparent), startY = 0f, endY = size.height * 0.45f),
     )
     val stroke = 0.8f * density
     drawRoundRect(
-        sky.ink.copy(alpha = 0.12f),
+        ink.copy(alpha = 0.12f),
         topLeft = Offset(stroke / 2, stroke / 2),
         size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke),
         cornerRadius = CornerRadius(radiusPx - stroke / 2),
@@ -239,11 +241,11 @@ fun Modifier.glassSurface(cornerRadius: Dp = Radius.row): Modifier = composed {
  * and a shadow showing through it would turn it grey). On bright skies this is what
  * lifts a clear pane off the page.
  */
-private fun DrawScope.drawGlassShadow(sky: SkyState, radiusPx: Float, density: Float) {
+private fun DrawScope.drawGlassShadow(sky: SkyState, radiusPx: Float, density: Float, override: Color? = null) {
     val path = Path().apply {
         addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(radiusPx)))
     }
-    val shadow = lerp(Color.Black.copy(alpha = 0.34f), Color(0xFF0B1B33).copy(alpha = 0.24f), sky.darkInk)
+    val shadow = override ?: lerp(Color.Black.copy(alpha = 0.34f), Color(0xFF0B1B33).copy(alpha = 0.24f), sky.darkInk)
     clipPath(path, ClipOp.Difference) {
         drawIntoCanvas { canvas ->
             val paint = android.graphics.Paint().apply {
@@ -270,3 +272,12 @@ private fun DrawScope.drawGlassChrome(
     val wash = ((tint - 1f) * 0.10f).coerceIn(0f, 0.12f)
     if (wash > 0f) drawRect(Color.White.copy(alpha = wash))
 }
+
+/**
+ * Glass for a screen that is not on the sky (the group khatmah garden): its own frost film, ink and shadow, so
+ * the panes and the dock take the screen's colors instead of the sky's navy and white. Null (the default)
+ * keeps every sky screen exactly as it is.
+ */
+data class GlassTint(val frost: Color, val ink: Color, val inkSoft: Color, val shadow: Color)
+
+val LocalGlassTint = androidx.compose.runtime.staticCompositionLocalOf<GlassTint?> { null }
