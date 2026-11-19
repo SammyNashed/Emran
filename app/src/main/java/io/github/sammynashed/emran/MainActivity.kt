@@ -278,21 +278,25 @@ class MainActivity : ComponentActivity() {
                                     // A push, like iOS: the new screen slides in from the edge while the old one slides a little
                                     // the other way, both moving (so nothing sits half-transparent on top of anything).
                                     enterTransition = {
+                                        if (gardenToGarden()) androidx.compose.animation.EnterTransition.None else
                                         slideIntoContainer(androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.Start,
                                             androidx.compose.animation.core.tween(320, easing = NavEase), initialOffset = { it / 4 }) +
                                             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(140))
                                     },
                                     exitTransition = {
+                                        if (gardenToGarden()) androidx.compose.animation.ExitTransition.None else
                                         slideOutOfContainer(androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.Start,
                                             androidx.compose.animation.core.tween(320, easing = NavEase), targetOffset = { it / 8 }) +
                                             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))
                                     },
                                     popEnterTransition = {
+                                        if (gardenToGarden()) androidx.compose.animation.EnterTransition.None else
                                         slideIntoContainer(androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.End,
                                             androidx.compose.animation.core.tween(300, easing = NavEase), initialOffset = { it / 8 }) +
                                             androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160))
                                     },
                                     popExitTransition = {
+                                        if (gardenToGarden()) androidx.compose.animation.ExitTransition.None else
                                         slideOutOfContainer(androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection.End,
                                             androidx.compose.animation.core.tween(300, easing = NavEase), targetOffset = { it / 4 }) +
                                             androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(160))
@@ -864,3 +868,10 @@ private fun Modifier.bleed(p: androidx.compose.foundation.layout.PaddingValues):
         layout(c.maxWidth, c.maxHeight) { placeable.place(-l, -t) }
     },
 )
+
+/**
+ * Moving between two group khatmah pages: the garden runs that transition itself (content fades on the same cream
+ * paper), so the NavHost's slide-and-fade must not run too, or the sky shows through between the two pages.
+ */
+private fun androidx.compose.animation.AnimatedContentTransitionScope<androidx.navigation.NavBackStackEntry>.gardenToGarden(): Boolean =
+    initialState.destination.route?.startsWith("khatmah_") == true && targetState.destination.route?.startsWith("khatmah_") == true
