@@ -329,7 +329,6 @@ class MainActivity : ComponentActivity() {
                                                     onNavigateToLocation = { navController.navigate("calculation") { launchSingleTop = true } },
                                                     onOpenCalendar = { navController.navigate("calendar") { launchSingleTop = true } },
                                                     onOpenHadith = { navController.navigate("hadith") { launchSingleTop = true } },
-                                                    onOpenAdhkarDetail = { navController.navigate("adhkar_detail/$it") { launchSingleTop = true } },
                                                     onOpenAdhkar = { navController.navigate("adhkar") { launchSingleTop = true } },
                                                     onOpenAyah = { surah, ayah ->
                                                         navController.navigate("ayah/$surah/$ayah") { launchSingleTop = true }

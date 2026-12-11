@@ -486,29 +486,21 @@ private class Door(val icon: ImageVector, val ar: String, val en: String, val do
 
 /**
  * The four things people open from Home besides the day's prayers, each with a real label (an icon alone is a
- * guess): Tasbeeh, Adhkar, Qibla and Hadith. During the morning and evening adhkar times the Adhkar door
- * wears a dot and opens that very set; the rest of the time it opens the full list.
+ * guess): Tasbeeh, Adhkar, Qibla and Hadith. Adhkar always opens the full list (no morning/evening
+ * shortcut: Sammy removed it 2026-12-11).
  */
 @Composable
 fun DoorsCard(
-    times: PrayerTimes,
-    now: LocalDateTime,
     ar: Boolean,
     onTasbeeh: () -> Unit,
     onAdhkar: () -> Unit,
-    onAdhkarNow: (String) -> Unit,
     onQibla: () -> Unit,
     onHadith: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val adhkarNow = when {
-        !now.isBefore(times.fajr) && now.isBefore(times.sunrise.plusMinutes(60)) -> "morning"
-        !now.isBefore(times.asr) && now.isBefore(times.isha.plusMinutes(90)) -> "evening"
-        else -> null
-    }
     val doors = listOf(
         Door(ImageVector.vectorResource(io.github.sammynashed.emran.R.drawable.ic_misbaha), "التسبيح", "Tasbeeh", false, onTasbeeh),
-        Door(Icons.AutoMirrored.Outlined.MenuBook, "الأذكار", "Adhkar", adhkarNow != null) { if (adhkarNow != null) onAdhkarNow(adhkarNow) else onAdhkar() },
+        Door(Icons.AutoMirrored.Outlined.MenuBook, "الأذكار", "Adhkar", false, onAdhkar),
         Door(Icons.Outlined.Explore, "القبلة", "Qibla", false, onQibla),
         Door(Icons.Outlined.AutoStories, "الأحاديث", "Hadith", false, onHadith),
     )

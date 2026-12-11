@@ -56,12 +56,16 @@ object UpdateWatch {
             val c = applicationContext
             if (!enabled(c)) return Result.success()
             val ar = c.getSharedPreferences("emran_settings", Context.MODE_PRIVATE).getString("current_language", "en") == "ar"
-            val found = UpdateChecker.check(c, ar) as? UpdateChecker.Result.Available ?: return Result.success()
+            val r = UpdateChecker.check(c, ar)
+            android.util.Log.d("UpdateWatch", "check -> $r")
+            val found = r as? UpdateChecker.Result.Available ?: return Result.success()
             // Compare by name-independent version code stored the last time we told; tell once per version.
             val prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val key = found.versionName.hashCode()
             if (prefs.getInt(KEY_TOLD, 0) == key) return Result.success()
-            if (notify(c, found, ar)) prefs.edit().putInt(KEY_TOLD, key).apply()
+            val posted = notify(c, found, ar)
+            android.util.Log.d("UpdateWatch", "notice for ${found.versionName} posted=$posted")
+            if (posted) prefs.edit().putInt(KEY_TOLD, key).apply()
             return Result.success()
         }
     }

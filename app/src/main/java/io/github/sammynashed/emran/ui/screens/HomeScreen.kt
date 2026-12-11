@@ -56,7 +56,6 @@ fun HomeScreen(
     onOpenCalendar: () -> Unit,
     onOpenHadith: () -> Unit,
     onOpenAdhkar: () -> Unit,
-    onOpenAdhkarDetail: (String) -> Unit,
     onOpenAyah: (surah: Int, ayah: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -141,8 +140,8 @@ fun HomeScreen(
                 )
                 AyahOfTheDayCard(ayah = ayah, ar = ar, onOpen = onOpenAyah)
                 DoorsCard(
-                    pTimes, now, ar,
-                    onTasbeeh = onNavigateToTasbeeh, onAdhkar = onOpenAdhkar, onAdhkarNow = onOpenAdhkarDetail,
+                    ar,
+                    onTasbeeh = onNavigateToTasbeeh, onAdhkar = onOpenAdhkar,
                     onQibla = onNavigateToQibla, onHadith = onOpenHadith,
                 )
             }
