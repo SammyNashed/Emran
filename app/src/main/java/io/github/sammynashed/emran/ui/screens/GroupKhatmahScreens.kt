@@ -48,13 +48,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Group
-import androidx.compose.material.icons.filled.LocalFlorist
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.GroupAdd
-import androidx.compose.material.icons.outlined.LocalFlorist
+import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -107,6 +107,7 @@ import io.github.sammynashed.emran.ui.design.GlassSegmented
 import io.github.sammynashed.emran.ui.design.LocalSky
 import io.github.sammynashed.emran.ui.design.Radius
 import io.github.sammynashed.emran.ui.design.ScreenHeader
+import io.github.sammynashed.emran.ui.design.glassEntrance
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.localization.Text
 import kotlinx.coroutines.delay
@@ -120,8 +121,8 @@ import java.util.Locale
 
 /*
  * Group khatmah. It lives on Emran's own sky and glass like every other page (no separate artwork), with three tabs
- * on the same liquid-glass dock as Home: Garden (the 30 juz), Friends (invite, news, leaderboard) and Stats
- * (you or the group). "+" (Garden) takes and marks juz; the Friends tab is where friends and members are added.
+ * on the same liquid-glass dock as Home: Juz (the 30 juz), Friends (invite, news, leaderboard) and Stats
+ * (you or the group). "+" (Juz) takes and marks juz; the Friends tab is where friends and members are added.
  * A juz belongs to whoever took it first until they discard it (GroupKhatmah enforces that; the screens only show it).
  */
 
@@ -438,7 +439,7 @@ private fun ProfileDialog(ar: Boolean, join: Boolean, onDismiss: () -> Unit, onS
     }
 }
 
-/* ================================================================ one group: Garden / Friends / Stats */
+/* ================================================================ one group: Juz / Friends / Stats */
 
 @Composable
 fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, onOpenJuz: (Int) -> Unit = {}) {
@@ -491,7 +492,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-        // Back from Friends or Stats returns to the Garden first.
+        // Back from Friends or Stats returns to the Juz tab first.
         BackHandler(enabled = tab != 0 && openJuz == null && !showMark && celebrate == null) { tab = 0 }
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
@@ -505,7 +506,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
                 label = "khatmah-tab",
             ) { t ->
                 when (t) {
-                    0 -> GardenTab(group, me, ar, onBack, onPick = { openJuz = it }, onPlus = { showMark = true })
+                    0 -> JuzTab(group, names, me, ar, onBack, onPick = { openJuz = it }, onPlus = { showMark = true })
                     1 -> FriendsTab(
                         group, names, me, ar, copied, onBack,
                         onCopy = { store.shareCode(groupId)?.let { copyCode(context, it); copied = true } },
@@ -518,13 +519,13 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
 
             GlassDock(
                 tabs = listOf(
-                    DockTab("0", tr(ar, "Garden", "الحديقة"), Icons.Outlined.LocalFlorist, Icons.Filled.LocalFlorist),
+                    DockTab("0", tr(ar, "Juz", "الأجزاء"), Icons.Outlined.GridView, Icons.Filled.GridView),
                     DockTab("1", tr(ar, "Friends", "الأصدقاء"), Icons.Outlined.Group, Icons.Filled.Group),
                     DockTab("2", tr(ar, "Stats", "الإحصائيات"), Icons.Outlined.BarChart, Icons.Filled.BarChart),
                 ),
                 selectedKey = tab.toString(),
                 onSelect = { tab = it.toInt() },
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
             )
 
             Banner(banner) { banner = null }
@@ -602,12 +603,19 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
     }
 }
 
-/* ---------------------------------------------------------------- Garden: the 30 juz */
+/* ---------------------------------------------------------------- Juz: the 30 juz, one glass card each */
+
+/** The first words of each juz, as every reader of the muṣḥaf knows it by (shown in the muṣḥaf's own lettering). */
+private val JuzOpening = listOf(
+    "الٓمٓ", "سَيَقُولُ", "تِلْكَ ٱلرُّسُلُ", "لَن تَنَالُوا", "وَٱلْمُحْصَنَـٰتُ", "لَا يُحِبُّ ٱللَّهُ",
+    "وَإِذَا سَمِعُوا", "وَلَوْ أَنَّنَا", "قَالَ ٱلْمَلَأُ", "وَٱعْلَمُوا", "يَعْتَذِرُونَ", "وَمَا مِن دَآبَّةٍ",
+    "وَمَآ أُبَرِّئُ", "رُبَمَا", "سُبْحَـٰنَ ٱلَّذِىٓ", "قَالَ أَلَمْ", "ٱقْتَرَبَ", "قَدْ أَفْلَحَ",
+    "وَقَالَ ٱلَّذِينَ", "أَمَّنْ خَلَقَ", "ٱتْلُ مَآ أُوحِىَ", "وَمَن يَقْنُتْ", "وَمَا لِىَ", "فَمَنْ أَظْلَمُ",
+    "إِلَيْهِ يُرَدُّ", "حمٓ", "قَالَ فَمَا خَطْبُكُم", "قَدْ سَمِعَ ٱللَّهُ", "تَبَـٰرَكَ ٱلَّذِى", "عَمَّ",
+)
 
 @Composable
-private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, onBack: () -> Unit, onPick: (Int) -> Unit, onPlus: () -> Unit) {
-    val myDone = me?.let { group.doneBy(it) } ?: 0
-    val myReading = me?.let { group.readingBy(it) } ?: 0
+private fun JuzTab(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit, onPick: (Int) -> Unit, onPlus: () -> Unit) {
     KhatmahPage(
         ar = ar, title = group.name,
         subtitle = "${membersLabel(group.activeMembers.size, ar)} · ${tr(ar, "${group.doneCount} of 30 finished", "أُتمّ ${group.doneCount} من ٣٠")}",
@@ -615,121 +623,65 @@ private fun GardenTab(group: GroupKhatmah, me: String?, ar: Boolean, onBack: () 
         // "+" takes and marks juz. (Friends are added from the Friends tab.)
         actions = { if (me != null) GlassIconButton(Icons.Filled.Add, tr(ar, "Take or mark juz", "حجز الأجزاء وتعليمها"), onPlus) },
     ) {
-        SummaryCard(ar, group, myDone, myReading, me != null)
-        Spacer(Modifier.height(20.dp))
-        GlassSectionLabel(tr(ar, "THE 30 JUZ", "الأجزاء الثلاثون"))
-        JuzGrid(group, me, onPick)
-        Spacer(Modifier.height(10.dp))
-        Legend(ar)
-    }
-}
-
-/** The group and me, side by side: they are different numbers. */
-@Composable
-private fun SummaryCard(ar: Boolean, group: GroupKhatmah, myDone: Int, myReading: Int, iAmIn: Boolean) {
-    val sky = LocalSky.current
-    Card {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text("${group.doneCount}", color = sky.ink, fontSize = 44.sp, fontWeight = FontWeight.Medium)
-            Text(" / 30", color = sky.inkSoft, fontSize = 20.sp, modifier = Modifier.padding(bottom = 7.dp))
-            Spacer(Modifier.weight(1f))
-            Text(tr(ar, "finished by the group", "أتمّتها المجموعة"), color = sky.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(bottom = 9.dp))
-        }
-        Spacer(Modifier.height(12.dp))
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f))) {
-            Row(Modifier.fillMaxSize()) {
-                if (group.doneCount > 0) Box(Modifier.weight(group.doneCount.toFloat()).fillMaxSize().background(sky.ink))
-                if (group.readingCount > 0) Box(Modifier.weight(group.readingCount.toFloat()).fillMaxSize().background(sky.ink.copy(alpha = 0.4f)))
-                if (group.freeCount > 0) Box(Modifier.weight(group.freeCount.toFloat()).fillMaxSize())
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth()) {
-            StatBlock(tr(ar, "The group", "المجموعة"), listOf(
-                tr(ar, "Finished", "مكتمل") to group.doneCount,
-                tr(ar, "Reading", "قيد القراءة") to group.readingCount,
-                tr(ar, "Free", "متاح") to group.freeCount,
-            ), Modifier.weight(1f))
-            if (iAmIn) StatBlock(tr(ar, "You", "أنت"), listOf(
-                tr(ar, "Finished", "مكتمل") to myDone,
-                tr(ar, "Reading", "قيد القراءة") to myReading,
-            ), Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun StatBlock(title: String, lines: List<Pair<String, Int>>, modifier: Modifier) {
-    val sky = LocalSky.current
-    Column(modifier) {
-        Text(title, color = sky.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-        lines.forEach { (label, n) ->
-            Row(Modifier.padding(vertical = 2.dp)) {
-                Text("$n", color = sky.ink, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.width(28.dp))
-                Text(label, color = sky.inkSoft, fontSize = 14.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun JuzGrid(group: GroupKhatmah, me: String?, onOpen: (Int) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        for (row in 0 until 6) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (col in 0 until 5) {
-                    val juz = row * 5 + col + 1
-                    JuzTile(juz, group, me, Modifier.weight(1f)) { onOpen(juz) }
+        for (row in 0 until 10) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (col in 0 until 3) {
+                    val juz = row * 3 + col + 1
+                    JuzCard(juz, group, names, me, ar, Modifier.weight(1f).glassEntrance(row * 3 + col)) { onPick(juz) }
                 }
             }
         }
     }
 }
 
-/** Mine: solid ink (finished) or a ring (reading). A friend's: softer, with their avatar on the corner. Free: an empty circle. */
+/**
+ * One juz as a card: its number, its opening words in the muṣḥaf's lettering, and who has it.
+ * Mine: solid (finished) or ringed (reading). A friend's: soft, with their avatar and name. Free: quiet glass.
+ */
 @Composable
-private fun JuzTile(juz: Int, group: GroupKhatmah, me: String?, modifier: Modifier, onClick: () -> Unit) {
+private fun JuzCard(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val sky = LocalSky.current
     val h = group.holder(juz)
     val mine = h != null && h.by == me
-    val other = h?.let { group.members[it.by] }
     val reading = h?.state == JuzState.READING
-    val bg: Color; val border: BorderStroke?; val text: Color
+    val other = h?.let { group.members[it.by] }
+    val bg: Color; val border: BorderStroke?; val text: Color; val soft: Color
     when {
-        h == null -> { bg = sky.ink.copy(alpha = 0.05f); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.24f)); text = sky.ink }
-        mine && reading -> { bg = sky.ink.copy(alpha = 0.14f); border = BorderStroke(2.dp, sky.ink); text = sky.ink }
-        mine -> { bg = sky.ink; border = null; text = onInk() }
-        reading -> { bg = sky.ink.copy(alpha = 0.1f); border = BorderStroke(1.5.dp, sky.ink.copy(alpha = 0.4f)); text = sky.ink }
-        else -> { bg = sky.ink.copy(alpha = 0.55f); border = null; text = onInk() }
+        h == null -> { bg = sky.ink.copy(alpha = 0.07f); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.14f)); text = sky.ink; soft = sky.inkSoft }
+        mine && reading -> { bg = sky.ink.copy(alpha = 0.16f); border = BorderStroke(2.dp, sky.ink); text = sky.ink; soft = sky.ink.copy(alpha = 0.75f) }
+        mine -> { bg = sky.ink; border = null; text = onInk(); soft = onInk().copy(alpha = 0.75f) }
+        reading -> { bg = sky.ink.copy(alpha = 0.11f); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.3f)); text = sky.ink; soft = sky.inkSoft }
+        else -> { bg = sky.ink.copy(alpha = 0.5f); border = null; text = onInk(); soft = onInk().copy(alpha = 0.78f) }
     }
-    Box(modifier.aspectRatio(1f)) {
-        Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(bg).then(if (border != null) Modifier.border(border, CircleShape) else Modifier).clickable(onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { Text("$juz", color = text, fontSize = 18.sp, fontWeight = if (mine) FontWeight.Medium else FontWeight.Normal) }
-        if (h != null && !mine) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.3f)).padding(1.5.dp)) {
-            Mascot(other?.avatar ?: 0, 20.dp)
+    Column(
+        modifier.height(104.dp).clip(RoundedCornerShape(22.dp)).background(bg)
+            .then(if (border != null) Modifier.border(border, RoundedCornerShape(22.dp)) else Modifier)
+            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text("$juz", color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Text(
+                JuzOpening[juz - 1], color = text, fontFamily = MushafFontFamily, fontSize = 20.sp, lineHeight = 30.sp,
+                textAlign = TextAlign.Center, maxLines = 2,
+                style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
+            )
         }
-    }
-}
-
-@Composable
-private fun Legend(ar: Boolean) {
-    val sky = LocalSky.current
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        LegendDot(Modifier.border(1.dp, sky.ink.copy(alpha = 0.35f), CircleShape), tr(ar, "free", "متاح"))
-        LegendDot(Modifier.border(2.dp, sky.ink, CircleShape).background(sky.ink.copy(alpha = 0.14f), CircleShape), tr(ar, "yours, reading", "لك، قيد القراءة"))
-        LegendDot(Modifier.background(sky.ink, CircleShape), tr(ar, "finished", "مكتمل"))
-    }
-}
-
-@Composable
-private fun LegendDot(mark: Modifier, label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(14.dp).then(mark))
-        Spacer(Modifier.width(6.dp))
-        Text(label, color = LocalSky.current.inkSoft, fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
+            when {
+                h == null -> Text(tr(ar, "Free", "متاح"), color = soft, fontSize = 12.sp)
+                mine -> {
+                    androidx.compose.material3.Icon(if (reading) Icons.AutoMirrored.Outlined.MenuBook else Icons.Filled.Check, null, tint = text, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(5.dp))
+                    Text(if (reading) tr(ar, "Reading", "قيد القراءة") else tr(ar, "You", "أنت"), color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                else -> {
+                    Mascot(other?.avatar ?: 0, 20.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text((names[h.by] ?: tr(ar, "Left", "غادر")).substringBefore(' ').take(10), color = text, fontSize = 12.sp, maxLines = 1)
+                    if (!reading) { Spacer(Modifier.weight(1f)); androidx.compose.material3.Icon(Icons.Filled.Check, null, tint = text, modifier = Modifier.size(13.dp)) }
+                }
+            }
+        }
     }
 }
 
@@ -1046,24 +998,44 @@ fun GroupKhatmahMineScreen(lang: String, juzRead: List<Float>, onBack: () -> Uni
             }
             Spacer(Modifier.height(20.dp))
             GlassSectionLabel(tr(ar, "THE 30 JUZ", "الأجزاء الثلاثون"))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (row in 0 until 6) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    for (col in 0 until 5) {
-                        val juz = row * 5 + col + 1
-                        val p = juzRead.getOrNull(juz - 1) ?: 0f
-                        val full = p >= 0.999f
-                        Box(
-                            Modifier.weight(1f).aspectRatio(1f).clip(CircleShape)
-                                .background(if (full) sky.ink else sky.ink.copy(alpha = 0.05f + 0.12f * p))
-                                .then(if (full) Modifier else Modifier.border(if (p > 0f) 2.dp else 1.dp, sky.ink.copy(alpha = if (p > 0f) 0.9f else 0.24f), CircleShape))
-                                .clickable { onOpenJuz(juz) },
-                            contentAlignment = Alignment.Center,
-                        ) { Text("$juz", color = if (full) onInk() else sky.ink, fontSize = 18.sp) }
+            for (row in 0 until 10) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (col in 0 until 3) {
+                        val juz = row * 3 + col + 1
+                        MineJuzCard(juz, juzRead.getOrNull(juz - 1) ?: 0f, ar, Modifier.weight(1f).glassEntrance(row * 3 + col)) { onOpenJuz(juz) }
                     }
                 }
             }
             Spacer(Modifier.height(10.dp))
             Text(tr(ar, "Tap a juz to open it in the muṣḥaf.", "اضغط على جزء لتفتحه في المصحف."), color = sky.inkSoft, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        }
+    }
+}
+
+/** A juz in my own khatmah: same card as the group's, filled by how much of it I have read in the muṣḥaf. */
+@Composable
+private fun MineJuzCard(juz: Int, progress: Float, ar: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val sky = LocalSky.current
+    val full = progress >= 0.999f
+    val started = progress > 0f
+    val text = if (full) onInk() else sky.ink
+    val soft = if (full) onInk().copy(alpha = 0.75f) else sky.inkSoft
+    Box(
+        modifier.height(104.dp).clip(RoundedCornerShape(22.dp))
+            .background(if (full) sky.ink else sky.ink.copy(alpha = 0.07f))
+            .then(if (full) Modifier else Modifier.border(if (started) 2.dp else 1.dp, sky.ink.copy(alpha = if (started) 0.85f else 0.14f), RoundedCornerShape(22.dp)))
+            .clickable(onClick = onClick),
+    ) {
+        if (started && !full) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(5.dp).background(sky.ink.copy(alpha = 0.6f)))
+        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
+            Text("$juz", color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Text(
+                    JuzOpening[juz - 1], color = text, fontFamily = MushafFontFamily, fontSize = 20.sp, lineHeight = 30.sp, textAlign = TextAlign.Center, maxLines = 2,
+                    style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
+                )
+            }
+            Text(if (full) tr(ar, "Finished", "مكتمل") else if (started) "${(progress * 100).toInt()}%" else tr(ar, "Not started", "لم يبدأ"), color = soft, fontSize = 12.sp)
         }
     }
 }
