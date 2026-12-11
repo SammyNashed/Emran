@@ -598,6 +598,14 @@ fun FineTuneScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
+            var watchOn by remember { mutableStateOf(io.github.sammynashed.emran.data.update.UpdateWatch.enabled(context)) }
+            io.github.sammynashed.emran.ui.design.GlassButton(
+                label = (if (ar) "إشعار بالإصدار الجديد: " else "Tell me about new versions: ") + (if (watchOn) (if (ar) "مفعّل" else "On") else (if (ar) "متوقف" else "Off")),
+                onClick = { watchOn = !watchOn; io.github.sammynashed.emran.data.update.UpdateWatch.setEnabled(context, watchOn) },
+                filled = false,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Spacer(Modifier.height(8.dp))
             io.github.sammynashed.emran.ui.design.GlassButton(
                 label = if (ar) "افتح القناة" else "Open the channel",
                 onClick = { showUpdateChoice = false; io.github.sammynashed.emran.data.update.UpdateChecker.openChannel(context) },

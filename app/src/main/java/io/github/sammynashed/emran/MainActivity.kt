@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
         runCatching { io.github.sammynashed.emran.service.BootReceiver.ensureDaily(applicationContext) }
         runCatching { io.github.sammynashed.emran.service.AdhkarReminders.scheduleAll(applicationContext) }
         runCatching { io.github.sammynashed.emran.service.FloatingDhikr.schedule(applicationContext) }
+        runCatching { io.github.sammynashed.emran.data.update.UpdateWatch.schedule(applicationContext) }
         // Transparent bars with no contrast scrim, so the sky runs right under them.
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),

@@ -216,14 +216,14 @@ fun PrivacyDialog(ar: Boolean, onDismiss: () -> Unit) {
             "لا حساب" to "لا بريد ولا كلمة مرور. تفتح التطبيق وتبدأ.",
             "على هاتفك فقط" to "إعداداتك وأذكارك الخاصة وعلاماتك تبقى على جهازك.",
             "تلاوتك لا تغادر هاتفك" to "في وضع الحفظ يُحلَّل صوتك على جهازك فقط، ولا يُرسَل ولا يُحفَظ.",
-            "دون إنترنت" to "كل شيء يعمل دون إنترنت، حتى الحفظ والتفسير وكتب الحديث كلها. لا يتصل إلا حين تطلب أنت: «التحقق من التحديثات»، أو تنزيل تلاوة قارئ تختاره.",
+            "دون إنترنت" to "كل شيء يعمل دون إنترنت، حتى الحفظ والتفسير وكتب الحديث كلها. لا يتصل إلا حين تطلب أنت: «التحقق من التحديثات»، أو تنزيل تلاوة قارئ تختاره. وفي نسخة الموقع وتيليجرام يسأل الموقع مرتين يوميًا إن كان هناك إصدار جديد (ملف صغير، دون أي بيانات عنك)، ويمكنك إيقاف ذلك من الإعدادات ← التحديثات.",
         ) else listOf(
             "No tracking" to "Emran doesn't track your location or how you use it.",
             "No analytics, no ads" to "No analytics, no crash reports, no adverts.",
             "No account" to "No email, no password. Open it and start.",
             "On your phone only" to "Your settings, your own dhikrs and your bookmarks stay on your device.",
             "Your recitation stays on your phone" to "In Hifz mode your voice is analysed on your device only. It is never sent or saved.",
-            "Offline" to "Everything works offline, including Hifz, tafsir and every hadith book. It only goes online when you ask it to: Check for updates, or downloading a reciter's recitation.",
+            "Offline" to "Everything works offline, including Hifz, tafsir and every hadith book. It only goes online when you ask it to: Check for updates, or downloading a reciter's recitation. The site and Telegram build also asks the site twice a day whether a new version exists (one small file, nothing about you); switch it off in Settings > Updates.",
         )
         items.forEach { (t, d) -> InfoCard(t) { Fine(d) } }
     }

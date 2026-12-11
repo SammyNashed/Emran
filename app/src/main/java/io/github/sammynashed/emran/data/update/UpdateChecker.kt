@@ -12,9 +12,9 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * "Is there a newer Emran?" - asked only when the user taps it in Settings, and the update is
- * downloaded only when they then tap "Update now". Nothing here runs on its own: no startup
- * check, no background job. That keeps the promise that only things the user started go online.
+ * "Is there a newer Emran?" - asked when the user taps it in Settings (or by UpdateWatch, twice a day, only to post a notice), and the update is
+ * downloaded only when they then tap "Update now". Nothing is installed on its own; no startup
+ * check. The one background job is UpdateWatch (can be switched off).
  *
  * Everything lives on Emran's site (GitHub Pages), which loads in Syria without a VPN, unlike
  * GitHub's release downloads. One small file says what is newest and how to get there:
