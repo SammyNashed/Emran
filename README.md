@@ -127,7 +127,7 @@
 2. **Open the downloaded file.** Android will ask you to allow installing apps from this source. Allow it.
 3. **Open Emran**, pick your language and city, and you are done.
 
-Emran needs Android 7.0 or newer and is under 20 MB. Optional extras download only when you ask for them: the Hifz model (51 MB, once), hadith books, tafsir and reciters' audio.
+Emran needs Android 7.0 or newer. The Telegram download is about 17 MB. The GitHub file is about 47 MB, because it carries Hifz's speech engine inside and has no built-in updater. Optional extras download only when you ask for them: the Hifz model (51 MB, once), hadith books (under 3 MB each), tafsir and reciters' audio.
 
 | Where | Updates |
 | :--- | :--- |
