@@ -135,7 +135,7 @@ fun GlassDialog(
 
 /** A pill button: filled (ink on the pane) for the main action, quiet text for the other. */
 @Composable
-fun GlassButton(label: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier) {
+fun GlassButton(label: String, onClick: () -> Unit, filled: Boolean, modifier: Modifier = Modifier, hPad: androidx.compose.ui.unit.Dp = 22.dp) {
     val sky = LocalSky.current
     val haptic = LocalHapticFeedback.current
     val panel = dialogPanelColor()
@@ -148,7 +148,7 @@ fun GlassButton(label: String, onClick: () -> Unit, filled: Boolean, modifier: M
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
             }
-            .padding(horizontal = 22.dp, vertical = 10.dp),
+            .padding(horizontal = hPad, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(

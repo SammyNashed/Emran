@@ -22,6 +22,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -449,7 +456,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
     var saved by remember(groupId) { mutableStateOf(store.load(groupId)) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var banner by remember { mutableStateOf<String?>(null) }
-    var openJuz by rememberSaveable { mutableStateOf<Int?>(null) }
+    var selJuz by rememberSaveable(groupId) { mutableStateOf(firstJuzToShow(store.load(groupId)?.group ?: GroupKhatmah(groupId, ""), store.load(groupId)?.myMemberId)) }
     var showMark by remember { mutableStateOf(false) }
     var celebrate by remember { mutableStateOf<Int?>(null) }
     var confirmLeave by remember { mutableStateOf(false) }
@@ -493,7 +500,7 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
 
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         // Back from Friends or Stats returns to the Juz tab first.
-        BackHandler(enabled = tab != 0 && openJuz == null && !showMark && celebrate == null) { tab = 0 }
+        BackHandler(enabled = tab != 0 && !showMark && celebrate == null) { tab = 0 }
         Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 targetState = tab,
@@ -506,7 +513,11 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
                 label = "khatmah-tab",
             ) { t ->
                 when (t) {
-                    0 -> JuzTab(group, names, me, ar, onBack, onPick = { openJuz = it }, onPlus = { showMark = true })
+                    0 -> JuzTab(
+                        group, names, me, ar, onBack, selected = selJuz, onSelect = { selJuz = it },
+                        onSet = { j, state -> if (change(j, state) && state == JuzState.DONE) celebrate = j },
+                        onRead = onOpenJuz, onPlus = { showMark = true },
+                    )
                     1 -> FriendsTab(
                         group, names, me, ar, copied, onBack,
                         onCopy = { store.shareCode(groupId)?.let { copyCode(context, it); copied = true } },
@@ -529,20 +540,6 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
             )
 
             Banner(banner) { banner = null }
-        }
-
-        openJuz?.let { juz ->
-            JuzDialog(
-                juz = juz, group = group, names = names, me = me, ar = ar,
-                onDismiss = { openJuz = null },
-                onRead = { openJuz = null; onOpenJuz(juz) },
-                onSet = { state ->
-                    if (change(juz, state)) {
-                        openJuz = null
-                        if (state == JuzState.DONE) celebrate = juz
-                    }
-                },
-            )
         }
 
         if (showMark && me != null) {
@@ -614,74 +611,187 @@ private val JuzOpening = listOf(
     "إِلَيْهِ يُرَدُّ", "حمٓ", "قَالَ فَمَا خَطْبُكُم", "قَدْ سَمِعَ ٱللَّهُ", "تَبَـٰرَكَ ٱلَّذِى", "عَمَّ",
 )
 
+/** Which juz the shelf should open on: the one I am reading, else the first free one, else the first. */
+private fun firstJuzToShow(group: GroupKhatmah, me: String?): Int =
+    GroupKhatmah.JUZ_RANGE.firstOrNull { j -> group.holder(j)?.let { it.by == me && it.state == JuzState.READING } == true }
+        ?: GroupKhatmah.JUZ_RANGE.firstOrNull { group.canTake(it) } ?: 1
+
+/**
+ * The Juz tab: a shelf of 30 slim glass volumes. The one in the middle rises and glows, its neighbours lift a little,
+ * and above the shelf its name is written large, with who has it and the one thing you can do about it.
+ */
 @Composable
-private fun JuzTab(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit, onPick: (Int) -> Unit, onPlus: () -> Unit) {
-    KhatmahPage(
-        ar = ar, title = group.name,
-        subtitle = "${membersLabel(group.activeMembers.size, ar)} · ${tr(ar, "${group.doneCount} of 30 finished", "أُتمّ ${group.doneCount} من ٣٠")}",
-        onBack = onBack,
-        // "+" takes and marks juz. (Friends are added from the Friends tab.)
-        actions = { if (me != null) GlassIconButton(Icons.Filled.Add, tr(ar, "Take or mark juz", "حجز الأجزاء وتعليمها"), onPlus) },
-    ) {
-        for (row in 0 until 10) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (col in 0 until 3) {
-                    val juz = row * 3 + col + 1
-                    JuzCard(juz, group, names, me, ar, Modifier.weight(1f).glassEntrance(row * 3 + col)) { onPick(juz) }
+private fun JuzTab(
+    group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onBack: () -> Unit,
+    selected: Int, onSelect: (Int) -> Unit, onSet: (Int, JuzState) -> Unit, onRead: (Int) -> Unit, onPlus: () -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        ScreenHeader(
+            title = group.name, onBack = onBack, modifier = Modifier.padding(horizontal = Space.screen),
+            subtitle = "${membersLabel(group.activeMembers.size, ar)} · ${tr(ar, "${group.doneCount} of 30 finished", "أُتمّ ${group.doneCount} من ٣٠")}",
+            actions = { if (me != null) GlassIconButton(Icons.Filled.Add, tr(ar, "Take or mark juz", "حجز الأجزاء وتعليمها"), onPlus) },
+        )
+        JuzHero(selected, group, names, me, ar, onSet, onRead, Modifier.weight(1f).fillMaxWidth().padding(horizontal = Space.screen))
+        Shelf(group, names, me, ar, selected, onSelect)
+        Spacer(Modifier.height(112.dp)) // the dock
+    }
+}
+
+/** The selected juz, written large; slides up or down as the shelf moves. */
+@Composable
+private fun JuzHero(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, onSet: (Int, JuzState) -> Unit, onRead: (Int) -> Unit, modifier: Modifier) {
+    val sky = LocalSky.current
+    AnimatedContent(
+        targetState = juz, modifier = modifier,
+        transitionSpec = {
+            val up = targetState > initialState
+            (slideInVertically(tween(320)) { if (up) it / 7 else -it / 7 } + fadeIn(tween(260)))
+                .togetherWith(slideOutVertically(tween(220)) { if (up) -it / 7 else it / 7 } + fadeOut(tween(140)))
+        },
+        contentAlignment = Alignment.Center, label = "juz-hero",
+    ) { j ->
+        val h = group.holder(j)
+        val mine = h != null && h.by == me
+        val reading = h?.state == JuzState.READING
+        val other = h?.let { group.members[it.by] }
+        val who = h?.let { names[it.by] ?: tr(ar, "a member who left", "عضو غادر المجموعة") }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text(tr(ar, "JUZ $j", "الجزء $j"), color = sky.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = if (ar) 0.sp else 2.sp)
+            Spacer(Modifier.height(6.dp))
+            androidx.compose.material3.Text(
+                JuzOpening[j - 1], color = sky.ink, fontFamily = MushafFontFamily, fontSize = 46.sp, lineHeight = 64.sp, textAlign = TextAlign.Center, maxLines = 2,
+                style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
+            )
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (h != null && !mine) { Mascot(other?.avatar ?: 0, 26.dp); Spacer(Modifier.width(8.dp)) }
+                Text(
+                    when {
+                        h == null -> tr(ar, "Free. Take it and it is yours until you let it go.", "متاح. إن أخذته صار لك حتى تتخلّى عنه.")
+                        mine && reading -> tr(ar, "You are reading this juz", "أنت تقرأ هذا الجزء")
+                        mine -> tr(ar, "You finished this juz", "أتممتَ هذا الجزء")
+                        reading -> tr(ar, "$who is reading it", "$who يقرؤه")
+                        else -> tr(ar, "$who finished it", "$who أتمّه")
+                    },
+                    color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Column(Modifier.width(300.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (me != null && h == null) GlassButton(tr(ar, "I will read this juz", "سأقرأ هذا الجزء"), { onSet(j, JuzState.READING) }, filled = true, modifier = Modifier.fillMaxWidth())
+                if (mine && reading) GlassButton(tr(ar, "I finished it", "أتممته"), { onSet(j, JuzState.DONE) }, filled = true, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    GlassButton(tr(ar, "Open in muṣḥaf", "افتحه في المصحف"), { onRead(j) }, filled = false, modifier = Modifier.weight(1f), hPad = 10.dp)
+                    if (mine) GlassButton(tr(ar, "Let it go", "تخلَّ عنه"), { onSet(j, JuzState.NONE) }, filled = false, modifier = Modifier.weight(1f), hPad = 10.dp)
                 }
             }
         }
     }
 }
 
-/**
- * One juz as a card: its number, its opening words in the muṣḥaf's lettering, and who has it.
- * Mine: solid (finished) or ringed (reading). A friend's: soft, with their avatar and name. Free: quiet glass.
- */
+/** Index of the item nearest the middle of the viewport, or null before the first layout. */
+private fun centreIndex(state: LazyListState): Int? {
+    val info = state.layoutInfo
+    if (info.visibleItemsInfo.isEmpty()) return null
+    val c = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+    return info.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2f - c) }?.index
+}
+
+/** 30 volumes on a shelf. Scrolling snaps one into the middle, where it rises; tapping any volume brings it there. */
 @Composable
-private fun JuzCard(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun Shelf(group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, selected: Int, onSelect: (Int) -> Unit) {
+    val spineW = 54.dp
+    val gap = 10.dp
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = (selected - 1).coerceIn(0, GroupKhatmah.JUZ_COUNT - 1))
+    val scope = rememberCoroutineScope()
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val currentSelected = androidx.compose.runtime.rememberUpdatedState(selected)
+    LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { centreIndex(state) }.collect { idx ->
+            if (idx != null && idx + 1 != currentSelected.value) {
+                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                onSelect(idx + 1)
+            }
+        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(272.dp)) {
+        val side = (maxWidth - spineW) / 2
+        androidx.compose.foundation.lazy.LazyRow(
+            state = state,
+            flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(state),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = side),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+            verticalAlignment = Alignment.Bottom,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            items(GroupKhatmah.JUZ_COUNT, key = { it }) { i ->
+                Spine(
+                    juz = i + 1, group = group, names = names, me = me, ar = ar,
+                    modifier = Modifier.width(spineW).height(176.dp)
+                        .graphicsLayer {
+                            val info = state.layoutInfo
+                            val it = info.visibleItemsInfo.firstOrNull { x -> x.index == i } ?: return@graphicsLayer
+                            val c = (info.viewportStartOffset + info.viewportEndOffset) / 2f
+                            val d = kotlin.math.abs(it.offset + it.size / 2f - c) / (it.size + gap.toPx())
+                            val f = (1f - d / 2.4f).coerceIn(0f, 1f)
+                            val e = f * f * (3f - 2f * f) // smoothstep: the lift eases in and out
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                            translationY = -e * 30.dp.toPx()
+                            scaleX = 1f + 0.2f * e
+                            scaleY = 1f + 0.28f * e
+                            alpha = 0.55f + 0.45f * e
+                            shadowElevation = e * 14.dp.toPx()
+                            shape = RoundedCornerShape(18.dp)
+                            clip = false
+                        }
+                        .clickable { scope.launch { state.animateScrollToItem(i) } },
+                )
+            }
+        }
+    }
+}
+
+/** One volume: a glass slab with a band at each end, its opening word written down the spine, and its number. */
+@Composable
+private fun Spine(juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean, modifier: Modifier) {
     val sky = LocalSky.current
     val h = group.holder(juz)
     val mine = h != null && h.by == me
     val reading = h?.state == JuzState.READING
     val other = h?.let { group.members[it.by] }
-    val bg: Color; val border: BorderStroke?; val text: Color; val soft: Color
+    val fill: Brush; val border: BorderStroke?; val text: Color
     when {
-        h == null -> { bg = sky.ink.copy(alpha = 0.07f); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.14f)); text = sky.ink; soft = sky.inkSoft }
-        mine && reading -> { bg = sky.ink.copy(alpha = 0.16f); border = BorderStroke(2.dp, sky.ink); text = sky.ink; soft = sky.ink.copy(alpha = 0.75f) }
-        mine -> { bg = sky.ink; border = null; text = onInk(); soft = onInk().copy(alpha = 0.75f) }
-        reading -> { bg = sky.ink.copy(alpha = 0.11f); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.3f)); text = sky.ink; soft = sky.inkSoft }
-        else -> { bg = sky.ink.copy(alpha = 0.5f); border = null; text = onInk(); soft = onInk().copy(alpha = 0.78f) }
+        h == null -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.16f), sky.ink.copy(alpha = 0.06f))); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.2f)); text = sky.ink }
+        mine && reading -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.3f), sky.ink.copy(alpha = 0.12f))); border = BorderStroke(2.dp, sky.ink); text = sky.ink }
+        mine -> { fill = Brush.verticalGradient(listOf(sky.ink, sky.ink.copy(alpha = 0.82f))); border = null; text = onInk() }
+        reading -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.22f), sky.ink.copy(alpha = 0.1f))); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.35f)); text = sky.ink }
+        else -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.62f), sky.ink.copy(alpha = 0.42f))); border = null; text = onInk() }
     }
+    val shape = RoundedCornerShape(18.dp)
     Column(
-        modifier.height(104.dp).clip(RoundedCornerShape(22.dp)).background(bg)
-            .then(if (border != null) Modifier.border(border, RoundedCornerShape(22.dp)) else Modifier)
-            .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 10.dp),
+        modifier.clip(shape).background(fill).then(if (border != null) Modifier.border(border, shape) else Modifier).padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("$juz", color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        // top: who (avatar), or the quiet mark of being mine
+        Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+            when {
+                h == null -> {}
+                mine -> androidx.compose.material3.Icon(if (reading) Icons.AutoMirrored.Outlined.MenuBook else Icons.Filled.Check, null, tint = text, modifier = Modifier.size(18.dp))
+                else -> Mascot(other?.avatar ?: 0, 26.dp)
+            }
+        }
+        Box(Modifier.padding(top = 4.dp).width(26.dp).height(1.5.dp).background(text.copy(alpha = 0.3f)))
+        // the opening word, written down the spine
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             androidx.compose.material3.Text(
-                JuzOpening[juz - 1], color = text, fontFamily = MushafFontFamily, fontSize = 20.sp, lineHeight = 30.sp,
-                textAlign = TextAlign.Center, maxLines = 2,
+                JuzOpening[juz - 1], color = text, fontFamily = MushafFontFamily, fontSize = 17.sp, maxLines = 1, softWrap = false,
+                textAlign = TextAlign.Center, modifier = Modifier.requiredWidth(116.dp).rotate(90f),
                 style = TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Rtl),
             )
         }
-        Row(Modifier.fillMaxWidth().height(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            when {
-                h == null -> Text(tr(ar, "Free", "متاح"), color = soft, fontSize = 12.sp)
-                mine -> {
-                    androidx.compose.material3.Icon(if (reading) Icons.AutoMirrored.Outlined.MenuBook else Icons.Filled.Check, null, tint = text, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(5.dp))
-                    Text(if (reading) tr(ar, "Reading", "قيد القراءة") else tr(ar, "You", "أنت"), color = text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                }
-                else -> {
-                    Mascot(other?.avatar ?: 0, 20.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text((names[h.by] ?: tr(ar, "Left", "غادر")).substringBefore(' ').take(10), color = text, fontSize = 12.sp, maxLines = 1)
-                    if (!reading) { Spacer(Modifier.weight(1f)); androidx.compose.material3.Icon(Icons.Filled.Check, null, tint = text, modifier = Modifier.size(13.dp)) }
-                }
-            }
-        }
+        Box(Modifier.padding(bottom = 4.dp).width(26.dp).height(1.5.dp).background(text.copy(alpha = 0.3f)))
+        Text("$juz", color = text.copy(alpha = 0.85f), fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -902,30 +1012,6 @@ private fun LegendRow(color: Color, label: String, n: Int) {
 }
 
 /* ================================================================ dialogs */
-
-/** One juz: who has it, and what I can do about it. */
-@Composable
-private fun JuzDialog(
-    juz: Int, group: GroupKhatmah, names: Map<String, String>, me: String?, ar: Boolean,
-    onDismiss: () -> Unit, onRead: () -> Unit, onSet: (JuzState) -> Unit,
-) {
-    val h = group.holder(juz)
-    val mine = h != null && h.by == me
-    val who = h?.let { names[it.by] ?: tr(ar, "a member who left", "عضو غادر المجموعة") }
-    val status = when {
-        h == null -> tr(ar, "Free. Take it and it is yours until you discard it.", "متاح. إن أخذته صار لك حتى تتخلّى عنه.")
-        mine && h.state == JuzState.READING -> tr(ar, "You are reading this juz.", "أنت تقرأ هذا الجزء.")
-        mine -> tr(ar, "You finished this juz.", "أتممتَ هذا الجزء.")
-        h.state == JuzState.READING -> tr(ar, "$who is reading it.", "$who يقرؤه.")
-        else -> tr(ar, "$who finished it.", "$who أتمّه.")
-    }
-    GlassDialog(onDismiss = onDismiss, title = tr(ar, "Juz $juz", "الجزء $juz"), subtitle = status) {
-        if (me != null && h == null) { GlassButton(tr(ar, "I will read this juz", "سأقرأ هذا الجزء"), { onSet(JuzState.READING) }, filled = true, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(10.dp)) }
-        if (mine && h?.state == JuzState.READING) { GlassButton(tr(ar, "I finished it", "أتممته"), { onSet(JuzState.DONE) }, filled = true, modifier = Modifier.fillMaxWidth()); Spacer(Modifier.height(10.dp)) }
-        GlassButton(tr(ar, "Open in the muṣḥaf", "افتحه في المصحف"), onRead, filled = false, modifier = Modifier.fillMaxWidth())
-        if (mine) { Spacer(Modifier.height(10.dp)); GlassButton(tr(ar, "Discard this juz", "التخلّي عن هذا الجزء"), { onSet(JuzState.NONE) }, filled = false, modifier = Modifier.fillMaxWidth()) }
-    }
-}
 
 /** "+": take free juz, and mark juz as finished. Only ever MY juz or free ones. */
 @Composable
