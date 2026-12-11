@@ -17,6 +17,7 @@
 <p align="center">
   <a href="https://t.me/emran_app"><img src="https://img.shields.io/badge/Download-Telegram-2AABEE?style=for-the-badge&logo=telegram&logoColor=white" alt="Download from Telegram" /></a>
   <a href="https://github.com/SammyNashed/Emran/releases/latest"><img src="https://img.shields.io/badge/Download-GitHub-0F1633?style=for-the-badge&logo=github&logoColor=white" alt="Download from GitHub" /></a>
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.sammynashed.emran%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FSammyNashed%2FEmran%22%2C%22author%22%3A%22SammyNashed%22%2C%22name%22%3A%22Emran%22%2C%22additionalSettings%22%3A%22%7B%5C%22apkFilterRegEx%5C%22%3A%20%5C%22fdroid%5C%22%7D%22%7D"><img src="docs/badges/obtainium.png" alt="Get it on Obtainium" height="38" /></a>
 </p>
 
 <p align="center">
