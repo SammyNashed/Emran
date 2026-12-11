@@ -115,6 +115,9 @@ object Packs {
 
     private fun set(id: String, s: PackStatus) { _status.value = _status.value + (id to s) }
 
+    /** Something appeared or went away outside a download (see [LegacyCarry]): make screens re-read what is installed. */
+    fun refresh() { _changes.value++ }
+
     /** A tafsir edition comes as one zip that is unpacked into its folder; a marker file says it is whole. */
     private fun isZipPack(id: String) = PackCatalog.ROWS.any { it.pack == id && it.name.endsWith(".zip") }
     private fun marker(context: Context, id: String) = File(def(id)!!.dir(context), ".ok")

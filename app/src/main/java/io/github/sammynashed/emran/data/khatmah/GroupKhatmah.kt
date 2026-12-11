@@ -5,22 +5,27 @@ import java.net.URLEncoder
 import java.util.zip.CRC32
 
 /**
- * A friends' khatmah: each of the 30 juz is ticked by a member who finished it.
+ * A friends' khatmah: the 30 juz are shared out between the members of a group.
  *
- * Offline-first, no server. The whole group travels as a share code (copy/paste).
- * When two copies meet, [merge] keeps, per juz, the mark with the newest [JuzMark.at].
- * Unticking is stored as a mark with done = false, so an undo also wins over an older tick.
+ * Rules (they are the whole point of this file):
+ *  - A juz belongs to whoever took it first. Once taken (reading or finished) nobody else can take it,
+ *    until its owner discards it. Finishing a juz never frees it.
+ *  - Every member writes only their own claims, so two phones can never overwrite each other.
+ *    Copies merge per member per juz (newest change of that member wins), and the owner of a juz is
+ *    worked out from all claims: the earliest [Claim.since] among the live ones. If two members took
+ *    the same juz while offline, the earlier one keeps it and the other's claim is dropped
+ *    ([withoutLostClaims]).
+ *  - Leaving is permanent: the member disappears from the group's list, their reading juz go back to
+ *    free, the juz they finished stay finished.
  *
- * A member = display name + built-in avatar (0..[AVATAR_COUNT]-1) + a short random id.
- * The id is what tells apart two people who picked the same name and avatar.
- *
+ * Offline-first: the whole group travels as a share code (copy/paste) or through the sync relay.
  * Pure Kotlin on purpose: no Android imports, so it is unit-testable on the JVM.
  */
 data class Member(
     /** Short random id, [ID_LENGTH] chars from [ID_ALPHABET]. Never changes. */
     val id: String,
     val name: String,
-    /** Index into the built-in avatar set, 0 until [AVATAR_COUNT]. */
+    /** Index into the colour set, 0 until [AVATAR_COUNT] (kept as "avatar" so old codes still decode). */
     val avatar: Int,
 ) {
     init {
@@ -38,47 +43,103 @@ data class Member(
 /** Where a juz is: nobody on it, someone reading it, or finished. */
 enum class JuzState { NONE, READING, DONE }
 
-data class JuzMark(
-    val done: Boolean,
-    /** [Member.id] of whoever changed this juz. */
-    val by: String,
-    /** Epoch millis of the change. The newest one wins in a merge. */
+/** One member's own mark on one juz. Only that member ever writes it. */
+data class Claim(
+    val state: JuzState,
+    /** Epoch millis of this member's latest change. The newest of a member's own changes wins in a merge. */
     val at: Long,
-    /** Someone started reading it (only meaningful when not [done]). */
-    val reading: Boolean = false,
-) {
-    val state: JuzState get() = if (done) JuzState.DONE else if (reading) JuzState.READING else JuzState.NONE
-}
+    /** When this member first took the juz (kept while reading turns into finished). The earliest decides who owns it. */
+    val since: Long,
+)
+
+/** Who holds a juz right now and how far they are. */
+data class Holder(val by: String, val state: JuzState, val at: Long)
 
 data class GroupKhatmah(
     val id: String,
     val name: String,
-    /** Key = [Member.id]. */
+    /** Key = [Member.id]. Includes members who left (their finished juz keep a name); use [activeMembers] for lists. */
     val members: Map<String, Member> = emptyMap(),
-    /** Key = juz number 1..30. A missing key means "never touched". */
-    val marks: Map<Int, JuzMark> = emptyMap(),
+    /** juz number 1..30 -> (member id -> that member's claim). */
+    val claims: Map<Int, Map<String, Claim>> = emptyMap(),
+    /** Members who left for good. */
+    val left: Set<String> = emptySet(),
 ) {
-    val doneCount: Int get() = marks.count { (juz, m) -> juz in JUZ_RANGE && m.done }
+    /** Members still in the group, in the order they joined the map. */
+    val activeMembers: List<Member> get() = members.values.filter { it.id !in left }
+
+    /** The member who holds [juz], or null when it is free. */
+    fun holder(juz: Int): Holder? {
+        val mine = claims[juz] ?: return null
+        val live = mine.filter { (who, c) ->
+            c.state != JuzState.NONE && !(who in left && c.state == JuzState.READING) // a leaver's unfinished juz is free again
+        }
+        val best = live.entries.minWithOrNull(compareBy<Map.Entry<String, Claim>>({ it.value.since }, { it.key })) ?: return null
+        return Holder(best.key, best.value.state, best.value.at)
+    }
+
+    fun state(juz: Int): JuzState = holder(juz)?.state ?: JuzState.NONE
+
+    fun isDone(juz: Int): Boolean = state(juz) == JuzState.DONE
+
+    val doneCount: Int get() = JUZ_RANGE.count { isDone(it) }
+
+    val readingCount: Int get() = JUZ_RANGE.count { state(it) == JuzState.READING }
+
+    val freeCount: Int get() = JUZ_COUNT - doneCount - readingCount
 
     val isComplete: Boolean get() = doneCount == JUZ_COUNT
 
-    fun isDone(juz: Int): Boolean = marks[juz]?.done == true
+    /** Juz [memberId] holds and has finished. */
+    fun doneBy(memberId: String): Int = JUZ_RANGE.count { holder(it)?.let { h -> h.by == memberId && h.state == JuzState.DONE } == true }
 
-    fun state(juz: Int): JuzState = marks[juz]?.state ?: JuzState.NONE
+    /** Juz [memberId] holds and is still reading. */
+    fun readingBy(memberId: String): Int = JUZ_RANGE.count { holder(it)?.let { h -> h.by == memberId && h.state == JuzState.READING } == true }
 
-    val readingCount: Int get() = marks.count { (juz, m) -> juz in JUZ_RANGE && m.state == JuzState.READING }
+    /** Juz [memberId] holds, finished or not. */
+    fun heldBy(memberId: String): List<Int> = JUZ_RANGE.filter { holder(it)?.by == memberId }
 
-    /** The juz [memberId] is reading now (the lowest if several), or null. */
-    fun readingBy(memberId: String): Int? = marks.filter { it.value.state == JuzState.READING && it.value.by == memberId }.keys.minOrNull()
+    /** True when [memberId] may take [juz] (it is free). */
+    fun canTake(juz: Int): Boolean = juz in JUZ_RANGE && holder(juz) == null
 
-    /** Returns a copy with [juz] set to [state], stamped with [memberId] and [now]. */
-    fun withState(juz: Int, state: JuzState, memberId: String, now: Long): GroupKhatmah {
-        require(juz in JUZ_RANGE) { "juz out of range: $juz" }
-        return copy(marks = marks + (juz to JuzMark(state == JuzState.DONE, memberId, now, reading = state == JuzState.READING)))
+    /**
+     * Sets [juz] to [state] for [memberId]. Allowed only when the juz is free or already theirs; otherwise null
+     * (somebody else's juz can never be taken over). [JuzState.NONE] discards a juz they hold.
+     */
+    fun mark(juz: Int, state: JuzState, memberId: String, now: Long): GroupKhatmah? {
+        if (juz !in JUZ_RANGE || memberId in left) return null
+        val h = holder(juz)
+        if (h != null && h.by != memberId) return null
+        val mine = claims[juz]?.get(memberId)
+        val since = if (h == null || mine == null || mine.state == JuzState.NONE) now else mine.since
+        if (h == null && state == JuzState.NONE) return this // nothing to discard
+        return withClaim(juz, memberId, Claim(state, now, since))
     }
 
-    /** Juz ticked by [memberId] (currently done). */
-    fun doneBy(memberId: String): Int = marks.count { (juz, m) -> juz in JUZ_RANGE && m.done && m.by == memberId }
+    fun take(juz: Int, memberId: String, now: Long) = if (canTake(juz)) mark(juz, JuzState.READING, memberId, now) else null
+    fun finish(juz: Int, memberId: String, now: Long) = mark(juz, JuzState.DONE, memberId, now)
+    fun discard(juz: Int, memberId: String, now: Long) = mark(juz, JuzState.NONE, memberId, now)
+
+    private fun withClaim(juz: Int, memberId: String, claim: Claim): GroupKhatmah =
+        copy(claims = claims + (juz to ((claims[juz] ?: emptyMap()) + (memberId to claim))))
+
+    /**
+     * After a merge: any claim of mine on a juz that someone else holds (we both took it while offline and they were
+     * first) is dropped, so it can not come back as "mine" if the other person later discards it.
+     */
+    fun withoutLostClaims(memberId: String, now: Long): GroupKhatmah {
+        var g = this
+        for (juz in JUZ_RANGE) {
+            val mine = g.claims[juz]?.get(memberId) ?: continue
+            if (mine.state == JuzState.NONE) continue
+            val h = g.holder(juz)
+            if (h != null && h.by != memberId) g = g.withClaim(juz, memberId, mine.copy(state = JuzState.NONE, at = now))
+        }
+        return g
+    }
+
+    /** [memberId] leaves for good: out of the list, their unfinished juz are free again, their finished juz stay. */
+    fun withLeft(memberId: String): GroupKhatmah = copy(left = left + memberId)
 
     /**
      * What to show as each member's name. Usually just the name; when two members share a
@@ -94,39 +155,36 @@ data class GroupKhatmah(
 
     fun withMember(member: Member): GroupKhatmah = copy(members = members + (member.id to member))
 
-    /** Returns a copy with [juz] set to [done], stamped with [memberId] and [now]. */
-    fun withJuz(juz: Int, done: Boolean, memberId: String, now: Long): GroupKhatmah {
-        require(juz in JUZ_RANGE) { "juz out of range: $juz" }
-        return copy(marks = marks + (juz to JuzMark(done, memberId, now)))
-    }
-
-    /** Per-juz newest-wins merge; members are united. Both sides must be the same group. */
+    /** Per member per juz: the newer change wins; members and the "left" list are united. Both sides must be the same group. */
     fun merge(other: GroupKhatmah): GroupKhatmah {
         require(other.id == id) { "different groups: $id vs ${other.id}" }
-        val keys = marks.keys + other.marks.keys
-        val mergedMarks = keys.associateWith { juz ->
-            val mine = marks[juz]
-            val theirs = other.marks[juz]
-            when {
-                mine == null -> theirs!!
-                theirs == null -> mine
-                else -> newest(mine, theirs)
+        val merged = HashMap<Int, Map<String, Claim>>()
+        for (juz in claims.keys + other.claims.keys) {
+            val a = claims[juz].orEmpty()
+            val b = other.claims[juz].orEmpty()
+            merged[juz] = (a.keys + b.keys).associateWith { who ->
+                val x = a[who]
+                val y = b[who]
+                when {
+                    x == null -> y!!
+                    y == null -> x
+                    else -> newer(x, y)
+                }
             }
         }
-        val mergedMembers = other.members + members // ours win on the same id
         val mergedName = if (name.isBlank()) other.name else name
-        return GroupKhatmah(id, mergedName, mergedMembers, mergedMarks)
+        return GroupKhatmah(id, mergedName, other.members + members, merged, left + other.left)
     }
 
     companion object {
         const val JUZ_COUNT = 30
         val JUZ_RANGE = 1..JUZ_COUNT
 
-        /** Deterministic tie-break: later time wins; on equal time, done beats undone, then member id. */
-        internal fun newest(a: JuzMark, b: JuzMark): JuzMark {
+        /** Deterministic tie-break between two versions of the SAME member's claim: later change, then further along, then earlier start. */
+        internal fun newer(a: Claim, b: Claim): Claim {
             if (a.at != b.at) return if (a.at > b.at) a else b
-            if (a.done != b.done) return if (a.done) a else b
-            return if (a.by >= b.by) a else b
+            if (a.state != b.state) return if (a.state.ordinal > b.state.ordinal) a else b
+            return if (a.since <= b.since) a else b
         }
     }
 }
@@ -135,9 +193,11 @@ data class GroupKhatmah(
  * Share code format:  `EK1:<body>~<crc32 hex, 8 chars>`
  * body = records joined by '\n'; a record = fields joined by '|'. Text values are
  * URL-encoded, so raw '\n' '|' '~' never appear inside a value. Records:
- *   g|<groupId>|<groupName>                 (always first)
- *   m|<memberId>|<memberName>|<avatar>      (one per member)
- *   j|<juz>|<state 0 none, 1 done, 2 reading>|<at>|<memberId>      (one per juz with a mark)
+ *   g|<groupId>|<groupName>                                  (always first)
+ *   m|<memberId>|<memberName>|<avatar>                       (one per member)
+ *   l|<memberId>                                             (one per member who left)
+ *   j|<juz>|<state 0 none, 1 done, 2 reading>|<at>|<memberId>|<since>   (one per member claim)
+ * An older 5-field `j` record (no `since`) still decodes: since = at.
  * The CRC catches a mistyped or half-pasted code before it can corrupt a group.
  */
 object GroupKhatmahCode {
@@ -148,9 +208,12 @@ object GroupKhatmahCode {
         for (m in group.members.values.sortedBy { it.id }) {
             records += "m|${enc(m.id)}|${enc(m.name)}|${m.avatar}"
         }
-        for (juz in group.marks.keys.sorted()) {
-            val m = group.marks.getValue(juz)
-            records += "j|$juz|${when (m.state) { JuzState.DONE -> 1; JuzState.READING -> 2; JuzState.NONE -> 0 }}|${m.at}|${enc(m.by)}"
+        for (who in group.left.sorted()) records += "l|${enc(who)}"
+        for (juz in group.claims.keys.sorted()) {
+            for ((who, c) in group.claims.getValue(juz).entries.sortedBy { it.key }) {
+                val s = when (c.state) { JuzState.DONE -> 1; JuzState.READING -> 2; JuzState.NONE -> 0 }
+                records += "j|$juz|$s|${c.at}|${enc(who)}|${c.since}"
+            }
         }
         val body = records.joinToString("\n")
         return PREFIX + body + "~" + crc(body)
@@ -175,7 +238,8 @@ object GroupKhatmahCode {
         val id = dec(head[1])
         val name = dec(head[2])
         val members = HashMap<String, Member>()
-        val marks = HashMap<Int, JuzMark>()
+        val claims = HashMap<Int, MutableMap<String, Claim>>()
+        val left = HashSet<String>()
         for (f in records.drop(1)) {
             val v = f.split('|')
             when (v[0]) {
@@ -184,16 +248,23 @@ object GroupKhatmahCode {
                     val m = Member(dec(v[1]), dec(v[2]), v[3].toInt())
                     members[m.id] = m
                 }
+                "l" -> {
+                    require(v.size == 2) { "bad left entry" }
+                    left += dec(v[1])
+                }
                 "j" -> {
-                    require(v.size == 5) { "bad juz entry" }
+                    require(v.size == 5 || v.size == 6) { "bad juz entry" }
                     val juz = v[1].toInt()
                     require(juz in GroupKhatmah.JUZ_RANGE) { "juz out of range: $juz" }
-                    marks[juz] = JuzMark(done = v[2] == "1", at = v[3].toLong(), by = dec(v[4]), reading = v[2] == "2")
+                    val state = when (v[2]) { "1" -> JuzState.DONE; "2" -> JuzState.READING; else -> JuzState.NONE }
+                    val at = v[3].toLong()
+                    val since = if (v.size == 6) v[5].toLong() else at
+                    claims.getOrPut(juz) { HashMap() }[dec(v[4])] = Claim(state, at, since)
                 }
                 else -> error("unknown entry")
             }
         }
-        GroupKhatmah(id, name, members, marks)
+        GroupKhatmah(id, name, members, claims, left)
     }
 
     private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")

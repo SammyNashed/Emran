@@ -43,3 +43,4 @@ settings.gradle.kts.ratl-backup
 
 # Python bytecode
 __pycache__/
+app/bridge-assets/

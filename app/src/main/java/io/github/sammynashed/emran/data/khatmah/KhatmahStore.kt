@@ -60,26 +60,21 @@ class KhatmahStore(context: Context) {
             result = merged.withMember(me)
             myId = me.id
         }
+        if (myId != null) result = result.withoutLostClaims(myId, System.currentTimeMillis())
         save(result, myMemberId = myId)
         // The invite's sync key: from then on the group updates itself (KhatmahSync).
         KhatmahSync.keyOf(code)?.let { k -> if (syncKey(result.id) == null) prefs.edit().putString(KEY_SYNC + result.id, k).apply() }
         SavedGroup(result, myId)
     }
 
-    /** Ticks or unticks [juz] as me. Returns the updated group, or null if I am not in it. */
-    fun setJuz(groupId: String, juz: Int, done: Boolean, now: Long): SavedGroup? {
+    /**
+     * Sets [juz] to [state] as me: take it (READING), finish it (DONE) or discard it (NONE). Returns the updated group,
+     * or null when I am not in the group OR the juz belongs to someone else (a taken juz can never be taken over).
+     */
+    fun mark(groupId: String, juz: Int, state: JuzState, now: Long): SavedGroup? {
         val saved = load(groupId) ?: return null
         val me = saved.myMemberId ?: return null
-        val updated = saved.group.withJuz(juz, done, me, now)
-        save(updated, myMemberId = me)
-        return SavedGroup(updated, me)
-    }
-
-    /** Sets [juz] to [state] as me (start reading, finish, or clear). Null if I am not in the group. */
-    fun setState(groupId: String, juz: Int, state: JuzState, now: Long): SavedGroup? {
-        val saved = load(groupId) ?: return null
-        val me = saved.myMemberId ?: return null
-        val updated = saved.group.withState(juz, state, me, now)
+        val updated = saved.group.mark(juz, state, me, now) ?: return null
         save(updated, myMemberId = me)
         return SavedGroup(updated, me)
     }
@@ -115,7 +110,10 @@ class KhatmahStore(context: Context) {
     fun setLastUpload(groupId: String, code: String) { prefs.edit().putString(KEY_UP + groupId, code).apply() }
 
     /** Saves a group merged from friends' copies, keeping who I am. */
-    fun replace(group: GroupKhatmah) { save(group, myMemberId = prefs.getString(KEY_ME + group.id, null)) }
+    fun replace(group: GroupKhatmah) {
+        val me = prefs.getString(KEY_ME + group.id, null)
+        save(if (me != null) group.withoutLostClaims(me, System.currentTimeMillis()) else group, myMemberId = me)
+    }
 
     private fun save(group: GroupKhatmah, myMemberId: String?) {
         val ids = prefs.getString(KEY_INDEX, "").orEmpty().split(',').filter { it.isNotBlank() }.toMutableSet()

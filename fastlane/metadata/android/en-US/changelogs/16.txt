@@ -1,0 +1,6 @@
+• Khatmah, redone: it now looks like the rest of Emran. A juz stays with whoever took it until they let it go; nobody can take it from them. Friends who leave disappear from the group. Your own numbers are shown apart from the group's
+• The friends tab invites people; the + button takes juz and marks them finished
+• Much smaller app: about 17 MB instead of 81 MB. Hifz, hadith books, tafsir and video backgrounds download only when you want them. If you update from 2.3.4, everything you already have stays: nothing is downloaded again
+• The prayer status notification no longer gets buried under adhan and adhkar notifications
+• Floating dhikr has a simpler look
+• The hadith list refreshes after you delete one

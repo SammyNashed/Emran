@@ -26,7 +26,7 @@ import javax.crypto.spec.SecretKeySpec
  *
  * The invite carries a random key. Every phone keeps ITS copy of the group on a small relay
  * (emran-sync on Netlify), encrypted with that key, and reads everyone else's copy back; copies merge
- * newest-wins per juz, exactly as pasted codes always did. The relay only stores opaque blobs under an
+ * per member per juz (a taken juz stays with whoever took it first), exactly as pasted codes always did. The relay only stores opaque blobs under an
  * id derived from the key: it never sees a name, a juz or the group.
  */
 object KhatmahSync {
@@ -64,13 +64,11 @@ object KhatmahSync {
                 val theirs = GroupKhatmahCode.decode(plain).getOrNull() ?: return@forEach
                 if (theirs.id == merged.id) merged = merged.merge(theirs)
             }
-            // Someone who left gives up their reading juz for everyone; the juz they finished stay, with their name.
-            for (mid in left) {
-                val now = System.currentTimeMillis()
-                merged = merged.copy(marks = merged.marks.mapValues { (_, mk) ->
-                    if (mk.by == mid && mk.reading) mk.copy(reading = false, at = now) else mk
-                })
-            }
+            // Someone who left is out of the group for good: their name leaves the list, their unfinished juz are free
+            // again, the juz they finished stay finished (GroupKhatmah.withLeft). The mark travels in every copy from now on.
+            for (mid in left) merged = merged.withLeft(mid)
+            // If I lost a race for a juz (we both took it offline and the other was first), drop my claim.
+            saved.myMemberId?.let { merged = merged.withoutLostClaims(it, System.currentTimeMillis()) }
             if (merged != saved.group) store.replace(merged)
             val me = saved.myMemberId
             val mine = GroupKhatmahCode.encode(merged)
