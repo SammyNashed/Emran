@@ -1,5 +1,6 @@
 • New: Khatmah. Keep your own garden of 30 juz, or read a khatmah together with friends (Quran tab > Khatmah)
 • Much smaller app: about 19 MB instead of 81 MB. Hifz, hadith books, tafsir and video backgrounds download only when you want them, and updates never remove them
+• Hadith books are now separate downloads of under 3 MB each (open Hadith and tap the arrow on a book); the ones you used before need downloading again
 • The prayer status notification no longer gets buried under adhan and adhkar notifications
 • Floating dhikr has a simpler look
 • The hadith list refreshes after you delete one
