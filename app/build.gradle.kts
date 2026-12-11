@@ -24,8 +24,8 @@ android {
     applicationId = "io.github.sammynashed.emran"
     minSdk = 24
     targetSdk = 36
-    versionCode = 16
-    versionName = "2.3.6"
+    versionCode = 17
+    versionName = "2.3.7"
     buildConfigField("boolean", "BRIDGE", bridge.toString())
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

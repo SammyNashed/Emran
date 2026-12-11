@@ -81,9 +81,9 @@
       Hijri and Gregorian dates, a month grid, and the days left to Ramadan, Eid and Arafah.
     </td>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/khatmah-my.webp" alt="Khatmah garden with thirty juz" width="230" /><br />
+      <img src="docs/media/khatmah-shelf.webp" alt="Khatmah: thirty juz on a shelf of glass volumes" width="230" /><br />
       <strong>Khatmah</strong><br />
-      Each of the 30 juz is a seed that grows into a flower as you read it. Keep your own garden, or read one together with friends.
+      The 30 juz sit on a shelf of glass volumes: slide along it, take a juz, and it stays yours until you let it go. Keep your own khatmah, or read one together with friends.
     </td>
   </tr>
 </table>
