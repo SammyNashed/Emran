@@ -139,6 +139,69 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .rv { opacity: 1; transform: none; }
 }
+/* Polish 2026-12-12: edges, cards, rhythm. The section intros are <span>s, so the old "p" rules never applied. */
+.stage { position: relative; }
+.stage::before { content: ""; position: absolute; inset-inline: 0; top: -8vh; height: 78vh; pointer-events: none; z-index: 0; background: radial-gradient(ellipse 46% 58% at 50% 34%, rgba(255, 183, 77, .12), rgba(255, 183, 77, 0) 72%); }
+.hero { position: relative; z-index: 3; }
+.hero h1 { margin-bottom: 14px; }
+.hero p.sub { color: var(--soft); }
+.bar { border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 12px 34px -12px rgba(0, 0, 0, .55); }
+html.pin .pan { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
+.ph { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .7); }
+.sp { outline: 1.5px solid rgba(255, 255, 255, .17); box-shadow: 0 34px 70px -28px rgba(0, 0, 0, .75); }
+section { padding: 110px 22px; }
+#widgets .wrap > span, #free .wrap > span, #updates .wrap > div > span:first-child { display: block; color: var(--soft); }
+#widgets .wrap > span { font-size: 24px; margin: 12px 0 36px; }
+#widgets img.wfull { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08), 0 40px 80px -36px rgba(0, 0, 0, .7); }
+.wgrid img { border-radius: 22px; }
+#install ol { gap: 14px; }
+#install li { grid-template-columns: 52px 1fr; gap: 20px; align-items: start; background: var(--panel); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); border-radius: 28px; padding: 26px 28px; }
+#install li::before { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 26px; background: var(--amber); color: var(--on); }
+#install span { color: var(--soft); }
+#install .get span { display: inline; margin: 0; font-size: inherit; color: var(--on); }
+.get, .get span, .get svg { color: var(--on); }
+#install li.plain { background: none; box-shadow: none; padding: 8px 6px 0; }
+#updates .wrap { grid-template-columns: 6fr 5fr; align-items: center; gap: 48px; background: var(--panel); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); border-radius: 40px; padding: 60px 64px; }
+#updates h2.t { font-size: clamp(34px, 4vw, 60px); }
+#updates .wrap > div > span:first-child { font-size: 22px; line-height: 1.6; }
+#updates .path { display: inline-flex; margin-top: 22px; padding: 10px 20px; border-radius: 999px; background: rgba(255, 183, 77, .13); font-size: 18px; }
+#free { padding-bottom: 150px; }
+#free .wrap { text-align: center; }
+#free .wrap::before { content: ""; display: block; width: 54px; height: 54px; margin: 0 auto 30px; border-radius: 50%; box-shadow: -13px 8px 0 0 var(--amber); transform: translateX(7px); }
+#free .wrap > span { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.55; max-width: 30em; margin: 20px auto 0; }
+footer { box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); }
+.links { color: var(--soft); }
+@media (max-width: 899px) {
+  section { padding: 76px 18px; }
+  #widgets .wrap > span { font-size: 19px; margin: 10px 0 24px; }
+  #install li { grid-template-columns: 42px 1fr; gap: 14px; padding: 20px 18px; border-radius: 24px; }
+  #install li::before { width: 42px; height: 42px; font-size: 21px; }
+  #install b { font-size: 21px; }
+  #install span { font-size: 18px; }
+  #updates .wrap { grid-template-columns: 1fr; padding: 34px 24px; border-radius: 30px; gap: 18px; }
+  #updates .wrap > div > span:first-child { font-size: 19px; }
+  #updates .path { font-size: 16px; }
+  #free .wrap > span { font-size: 21px; }
+}
+/* Glass header + globe language menu + footer icons (2026-12-12, like Folio's bar). */
+.bar { background: rgba(16, 22, 54, .62); border: 1px solid rgba(255, 255, 255, .1); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.lng { position: relative; }
+.lang { display: grid; place-items: center; width: 44px; padding: 0; }
+.lang svg { width: 23px; height: 23px; }
+.lang[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
+.menu { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; min-width: 160px; padding: 6px; border-radius: 18px; background: rgba(16, 22, 54, .94); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 20px 40px -14px rgba(0, 0, 0, .6); transform-origin: top; animation: menuIn .18s cubic-bezier(.2, .8, .2, 1); }
+.menu[hidden] { display: none; }
+@keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
+.menu button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; text-align: start; }
+.menu button:hover, .menu button:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+.menu button[aria-checked="true"]::after { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--amber); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .bar, .menu { background: #141a3d; } }
+footer .name { padding-bottom: .14em; }
+.links { gap: 14px; margin-top: 8px; }
+.links .ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, .08); color: var(--ink); transition: background-color .2s, transform .2s; }
+.links .ico:hover { background: rgba(255, 183, 77, .2); transform: translateY(-2px); }
+.links .ico svg { width: 24px; height: 24px; }
+.links .lic { margin-inline-start: 10px; font-size: 16px; }
 </style>
 </head>
 <body>
@@ -146,7 +209,7 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
 
 <header class="bar">
   <a class="brand" href="./"><img src="img/icon.svg" alt="" width="32" height="32"><span data-ar="عِمران" data-en="Emran">عِمران</span></a>
-  <button class="lang" id="lang" type="button" aria-label="Switch language">English</button>
+  <div class="lng"><button class="lang" id="lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><div class="menu" id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ar" lang="ar">العربية</button><button type="button" role="menuitemradio" data-l="en" lang="en">English</button></div></div>
   <a class="get" href="Emran.apk" download="Emran.apk"><span data-ar="حمّل" data-en="Download">حمّل</span></a>
 </header>
 
@@ -180,12 +243,12 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
     <article>
       <div class="l"><h2 data-ar="مصحف المدينة كاملًا" data-en="The whole Madinah mushaf">مصحف المدينة كاملًا</h2><p data-ar="٦٠٤ صفحات بخط مجمع الملك فهد، مع أحد عشر قارئًا." data-en="604 pages in the King Fahd Complex&#x27;s font, with eleven reciters.">٦٠٤ صفحات بخط مجمع الملك فهد، مع أحد عشر قارئًا.</p></div>
       <div class="sp" data-ui><img src="img/s-reader.webp" data-src-en="img/s-reader-en.webp" alt="صفحة من المصحف" width="760" height="1618" decoding="async"></div>
-      <ul class="r"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><div><b data-ar="تفسير كل آية" data-en="The meaning of every ayah">تفسير كل آية</b><span data-ar="اضغط على أي آية لترى تفسيرها." data-en="Tap any ayah to read its tafsir.">اضغط على أي آية لترى تفسيرها.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><div><b data-ar="وضع الحفظ" data-en="Hifz mode">وضع الحفظ</b><span data-ar="اقرأ من حفظك، وصوتك لا يخرج من هاتفك." data-en="Recite from memory; your voice never leaves your phone.">اقرأ من حفظك، وصوتك لا يخرج من هاتفك.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 12h18"/></svg><div><b data-ar="فيديو قرآني" data-en="Qur&#x27;an videos">فيديو قرآني</b><span data-ar="اصنع مقطعًا بالآيات والقارئ على هاتفك." data-en="Make a clip with the ayat and reciter you pick, on your phone.">اصنع مقطعًا بالآيات والقارئ على هاتفك.</span></div></li></ul>
+      <ul class="r"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg><div><b data-ar="تفسير كل آية" data-en="The meaning of every ayah">تفسير كل آية</b><span data-ar="اضغط على أي آية لترى تفسيرها." data-en="Tap any ayah to read its tafsir.">اضغط على أي آية لترى تفسيرها.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg><div><b data-ar="وضع الحفظ" data-en="Hifz mode">وضع الحفظ</b><span data-ar="اقرأ من حفظك، وصوتك لا يخرج من هاتفك." data-en="Recite from memory; your voice never leaves your phone.">اقرأ من حفظك، وصوتك لا يخرج من هاتفك.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16M16 4v16M3 12h18"/></svg><div><b data-ar="فيديو قرآني" data-en="Qur&#x27;an videos">فيديو قرآني</b><span data-ar="اصنع مقطعًا بالآيات والقارئ على هاتفك." data-en="Make a clip with the ayat and reciter you pick, on your phone.">اصنع مقطعًا بالآيات والقارئ على هاتفك.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><div><b data-ar="الختمة" data-en="Khatmah">الختمة</b><span data-ar="ثلاثون جزءًا على رفّ: اختم وحدك أو مع أصحابك." data-en="Thirty juz on a shelf: finish one alone or with friends.">ثلاثون جزءًا على رفّ: اختم وحدك أو مع أصحابك.</span></div></li></ul>
     </article>
     <article>
       <div class="l"><h2 data-ar="أذان يحترم هاتفك" data-en="An adhan that respects your phone">أذان يحترم هاتفك</h2><p data-ar="يتبع وضع الصامت والاهتزاز وعدم الإزعاج." data-en="It follows silent, vibrate and Do Not Disturb.">يتبع وضع الصامت والاهتزاز وعدم الإزعاج.</p></div>
       <div class="sp" data-ui><img src="img/s-adhan.webp" data-src-en="img/s-adhan-en.webp" alt="إعدادات الأذان" width="760" height="1618" decoding="async"></div>
-      <ul class="r"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><div><b data-ar="اختر المؤذن" data-en="Choose the muezzin">اختر المؤذن</b><span data-ar="أحمد النفيس، أو مشاري العفاسي، أو سعد الغامدي." data-en="Ahmad Al-Nafees, Mishary Alafasy or Saad Al-Ghamdi.">أحمد النفيس، أو مشاري العفاسي، أو سعد الغامدي.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><div><b data-ar="ساعات الهدوء" data-en="Quiet hours">ساعات الهدوء</b><span data-ar="لا يزعجك في الوقت الذي تحدده." data-en="It stays quiet during the hours you set.">لا يزعجك في الوقت الذي تحدده.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><div><b data-ar="حد للصوت" data-en="A loudness cap">حد للصوت</b><span data-ar="لا يتجاوز الأذان الدرجة التي تختارها." data-en="The adhan never goes above the level you pick.">لا يتجاوز الأذان الدرجة التي تختارها.</span></div></li></ul>
+      <ul class="r"><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><div><b data-ar="اختر المؤذن" data-en="Choose the muezzin">اختر المؤذن</b><span data-ar="أحمد النفيس أو مشاري العفاسي أو سعد الغامدي، والأذان كاملًا مع صوت خاص للفجر إن أردت." data-en="Ahmad Al-Nafees, Mishary Alafasy or Saad Al-Ghamdi, and the full adhan with its own Fajr sound if you like.">أحمد النفيس أو مشاري العفاسي أو سعد الغامدي، والأذان كاملًا مع صوت خاص للفجر إن أردت.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><div><b data-ar="ساعات الهدوء" data-en="Quiet hours">ساعات الهدوء</b><span data-ar="لا يزعجك في الوقت الذي تحدده." data-en="It stays quiet during the hours you set.">لا يزعجك في الوقت الذي تحدده.</span></div></li><li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg><div><b data-ar="حد للصوت" data-en="A loudness cap">حد للصوت</b><span data-ar="لا يتجاوز الأذان الدرجة التي تختارها." data-en="The adhan never goes above the level you pick.">لا يتجاوز الأذان الدرجة التي تختارها.</span></div></li></ul>
     </article>
     <article>
       <div class="l"><h2 data-ar="الأحاديث الصحيحة فقط" data-en="Sahih hadith only">الأحاديث الصحيحة فقط</h2><p data-ar="البخاري ومسلم كاملين، ومن السنن ما صحّحه الألباني." data-en="Bukhari and Muslim in full, and from the Sunan what al-Albani graded sahih.">البخاري ومسلم كاملين، ومن السنن ما صحّحه الألباني.</p></div>
@@ -223,7 +286,7 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
 <section id="updates"><div class="wrap">
   <h2 class="t" data-ar="التحديثات من داخل التطبيق" data-en="Updates come from inside the app">التحديثات من داخل التطبيق</h2>
   <div>
-    <span data-ar="عندما يصدر إصدار جديد، يُنزّله عِمران ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط." data-en="When a new version is out, Emran downloads and installs it over the old one in one tap, usually just a few MB.">عندما يصدر إصدار جديد، يُنزّله عِمران ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط.</span>
+    <span data-ar="عندما يصدر إصدار جديد يخبرك عِمران، ثم يُنزّله ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط." data-en="When a new version is out, Emran tells you, then downloads and installs it over the old one in one tap, usually just a few MB.">عندما يصدر إصدار جديد يخبرك عِمران، ثم يُنزّله ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط.</span>
     <div class="path"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span data-ar="الإعدادات ← المساعدة وحول ← التحديثات" data-en="Settings → Help &amp; about → Updates">الإعدادات ← المساعدة وحول ← التحديثات</span></div>
   </div>
 </div></section>
@@ -236,7 +299,7 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
 
 <footer>
   <span class="name" data-ar="عِمران" data-en="Emran">عِمران</span>
-  <div class="links"><a href="https://t.me/emran_app">Telegram</a><a href="https://github.com/SammyNashed/Emran"><span data-ar="الكود المصدري" data-en="Source code">الكود المصدري</span></a><span>GPL-3.0</span></div>
+  <div class="links"><a class="ico" href="https://t.me/emran_app" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.1 13 1.3 11.5c-1-.3-1-1 .2-1.5L20.6 2.6c.9-.3 1.6.2 1.3 1.7Z"/></svg></a><a class="ico" href="https://github.com/SammyNashed/Emran" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5Z"/></svg></a><span class="lic">GPL-3.0</span></div>
 </footer>
 <script>
 (function () {
@@ -253,7 +316,7 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
       if (!img.dataset.srcAr) img.dataset.srcAr = img.getAttribute('src');
       img.src = lang === 'en' ? img.dataset.srcEn : img.dataset.srcAr;
     });
-    btn.textContent = lang === 'ar' ? 'English' : 'العربية';
+    document.querySelectorAll('#langMenu [data-l]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.l === lang); });
     document.title = lang === 'ar' ? 'عِمران · Emran' : 'Emran · عِمران';
     if (layoutFn) layoutFn();
   }
@@ -262,11 +325,17 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
   // Arabic unless the visitor chose English before: many Arabic speakers keep their phone in English.
   var lang = saved || 'ar';
   if (lang !== 'ar') apply(lang);
-  btn.addEventListener('click', function () {
-    lang = root.lang === 'ar' ? 'en' : 'ar';
-    apply(lang);
-    try { localStorage.setItem('lang', lang); } catch (e) {}
+  var menu = document.getElementById('langMenu');
+  function openMenu(on, kb) { menu.hidden = !on; btn.setAttribute('aria-expanded', on); if (on && kb) menu.querySelector('[aria-checked="true"]').focus(); }
+  btn.addEventListener('click', function (e) { e.stopPropagation(); openMenu(menu.hidden, e.detail === 0); });
+  menu.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-l]'); if (!b) return;
+    lang = b.dataset.l; apply(lang); openMenu(false); if (e.detail === 0) btn.focus();
+    try { localStorage.setItem('lang', lang); } catch (e2) {}
   });
+  document.addEventListener('click', function () { if (!menu.hidden) openMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); btn.focus(); } });
+  document.querySelectorAll('#langMenu [data-l]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.l === lang); });
 
   // Instagram, Facebook, TikTok, Snapchat and similar in-app browsers can't download files.
   if (/Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly|Snapchat|Twitter/i.test(navigator.userAgent)) {
