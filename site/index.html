@@ -248,6 +248,19 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
 .maker span { display: grid; line-height: 1.3; text-align: start; }
 .maker b { font-size: 17px; font-weight: 600; }
 .maker small { font-size: 14px; color: var(--soft); }
+/* Emran Desktop (2026-12-12): installers served from Cloudflare (site-deploy.sh), so they load in Syria. */
+.desk { display: grid; grid-template-columns: 5fr 7fr; gap: 48px; align-items: center; }
+.desk-lead { display: block; font-size: 22px; color: var(--soft); margin: 14px 0 26px; }
+.desk-btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.desk-btns .big { min-width: 0; padding: 12px 30px; }
+.get.alt { background: rgba(255, 255, 255, .12); color: var(--ink); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); }
+.get.alt:hover { background: rgba(255, 255, 255, .2); }
+#desktop .get.alt span, #desktop .get.alt svg { color: var(--ink); }
+.desk-meta { display: block; margin-top: 14px; font-size: 16px; color: var(--soft); }
+.desk-meta a { text-underline-offset: 4px; }
+.desk-note { display: block; margin-top: 10px; font-size: 15px; color: var(--soft); opacity: .8; }
+.desk-shot { width: 100%; border-radius: 18px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .1), 0 40px 80px -36px rgba(0, 0, 0, .8); }
+@media (max-width: 899px) { .desk { grid-template-columns: 1fr; gap: 28px; text-align: center; } .desk-btns { justify-content: center; } .desk-lead { font-size: 19px; } }
 </style>
 </head>
 <body>
@@ -255,7 +268,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
 
 <header class="bar">
   <a class="brand" href="./"><img src="img/icon.svg" alt="" width="32" height="32"><span data-ar="عِمران" data-en="Emran">عِمران</span></a>
-  <nav class="sec" aria-label="Sections"><span class="glide" aria-hidden="true"></span><a href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></nav><div class="lng secm"><button class="lang" id="secBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="الأقسام · Sections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="menu" id="secMenu" role="menu" hidden><a role="menuitem" href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a role="menuitem" href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a role="menuitem" href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a role="menuitem" href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></div></div><div class="lng"><button class="lang" id="lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><div class="menu" id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ar" lang="ar">العربية</button><button type="button" role="menuitemradio" data-l="en" lang="en">English</button></div></div>
+  <nav class="sec" aria-label="Sections"><span class="glide" aria-hidden="true"></span><a href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a href="#desktop" data-ar="للحاسوب" data-en="Desktop">للحاسوب</a><a href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></nav><div class="lng secm"><button class="lang" id="secBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="الأقسام · Sections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="menu" id="secMenu" role="menu" hidden><a role="menuitem" href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a role="menuitem" href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a role="menuitem" href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a role="menuitem" href="#desktop" data-ar="للحاسوب" data-en="Desktop">للحاسوب</a><a role="menuitem" href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></div></div><div class="lng"><button class="lang" id="lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><div class="menu" id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ar" lang="ar">العربية</button><button type="button" role="menuitemradio" data-l="en" lang="en">English</button></div></div>
   <a class="get" href="Emran.apk" download="Emran.apk"><span data-ar="حمّل" data-en="Download">حمّل</span></a>
 </header>
 
@@ -335,6 +348,20 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
     <span data-ar="عندما يصدر إصدار جديد يخبرك عِمران، ثم يُنزّله ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط." data-en="When a new version is out, Emran tells you, then downloads and installs it over the old one in one tap, usually just a few MB.">عندما يصدر إصدار جديد يخبرك عِمران، ثم يُنزّله ويثبّته فوق القديم بضغطة، وغالبًا ببضعة ميغا فقط.</span>
     <div class="path"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg><span data-ar="الإعدادات ← المساعدة وحول ← التحديثات" data-en="Settings → Help &amp; about → Updates">الإعدادات ← المساعدة وحول ← التحديثات</span></div>
   </div>
+</div></section>
+
+<section id="desktop"><div class="wrap desk">
+  <div class="desk-text">
+    <h2 class="t" data-ar="عِمران على حاسوبك" data-en="Emran on your computer">عِمران على حاسوبك</h2>
+    <span class="desk-lead" data-ar="المواقيت والأذان في شريط النظام، والمصحف كاملًا بصفحتين متقابلتين مع التفسير، والختمة مع أصحابك، والأذكار. لويندوز ولينكس، مجانًا." data-en="Prayer times and the adhan in your tray, the whole mushaf on two facing pages with tafsir, khatmah with your friends, and adhkar. For Windows and Linux, free.">المواقيت والأذان في شريط النظام، والمصحف كاملًا بصفحتين متقابلتين مع التفسير، والختمة مع أصحابك، والأذكار. لويندوز ولينكس، مجانًا.</span>
+    <div class="desk-btns">
+      <a class="get big" href="desktop/Emran-Setup.exe" download="Emran-{{DESKVER}}-Setup.exe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-ar="ويندوز" data-en="Windows">ويندوز</span></a>
+      <a class="get big alt" href="desktop/emran.deb" download="emran_{{DESKVER}}_amd64.deb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg><span data-ar="لينكس (deb)" data-en="Linux (.deb)">لينكس (deb)</span></a>
+    </div>
+    <span class="desk-meta"><span data-ar="الإصدار {{DESKVER}} · ويندوز 10 و11 · لينكس 64 بت" data-en="Version {{DESKVER}} · Windows 10 and 11 · 64-bit Linux">الإصدار {{DESKVER}} · ويندوز 10 و11 · لينكس 64 بت</span> · <a href="https://github.com/SammyNashed/emran-desktop/releases/latest" data-ar="AppImage وكل الملفات" data-en="AppImage and all files">AppImage وكل الملفات</a></span>
+    <span class="desk-note" data-ar="إن ظهرت رسالة «Windows protected your PC» فاضغط More info ثم Run anyway: تظهر لأن المثبّت غير موقَّع بعد." data-en="If Windows shows “Windows protected your PC”, choose More info, then Run anyway: it appears because the installer isn't signed yet.">إن ظهرت رسالة «Windows protected your PC» فاضغط More info ثم Run anyway: تظهر لأن المثبّت غير موقَّع بعد.</span>
+  </div>
+  <img class="desk-shot" src="img/desktop.webp" data-src-en="img/desktop-en.webp" alt="عِمران على الحاسوب" width="1440" height="900" loading="lazy" decoding="async">
 </div></section>
 
 <section id="free"><div class="wrap">
@@ -425,7 +452,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
   function spy() {
     if (Date.now() < lock) return;
     var y = scrollY + innerHeight * .4, id = null;
-    ['show', 'widgets', 'install', 'support'].forEach(function (k) { if (targetY(k) <= y) id = k; });
+    ['show', 'widgets', 'install', 'desktop', 'support'].forEach(function (k) { if (targetY(k) <= y) id = k; });
     if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = 'support';
     mark(id);
   }
