@@ -202,6 +202,43 @@ footer .name { padding-bottom: .14em; }
 .links .ico:hover { background: rgba(255, 183, 77, .2); transform: translateY(-2px); }
 .links .ico svg { width: 24px; height: 24px; }
 .links .lic { margin-inline-start: 10px; font-size: 16px; }
+/* Section links + support (2026-12-12). Laptops: links inline in the bar; phones: a menu button. */
+.bar { width: min(860px, calc(100% - 24px)); }
+.sec { position: relative; display: flex; gap: 2px; }
+.glide { position: absolute; top: 0; bottom: 0; left: 0; width: 0; opacity: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .1); transition: transform .5s cubic-bezier(.3, 1.35, .5, 1), width .5s cubic-bezier(.3, 1.35, .5, 1), opacity .3s; pointer-events: none; }
+.sec a { position: relative; z-index: 1; }
+.sec a.on { font-weight: 600; }
+.sec a.on:hover { background: none; }
+.sec a { display: flex; align-items: center; min-height: 40px; padding: 0 13px; border-radius: 999px; font-size: 16px; text-decoration: none; white-space: nowrap; transition: background-color .2s; }
+.sec a:hover { background: rgba(255, 255, 255, .1); }
+.secm { display: none; }
+.menu a { display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 12px; text-decoration: none; font-size: 17px; }
+.menu a.on { background: rgba(255, 255, 255, .14); font-weight: 600; }
+.menu a:hover, .menu a:focus-visible { background: rgba(255, 255, 255, .1); outline: none; }
+@media (max-width: 899px) { .sec { display: none; } .secm { display: block; } }
+html { scroll-padding-top: 90px; }
+.sup { display: grid; grid-template-columns: 1fr auto; gap: 48px; align-items: center; background: var(--panel); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); border-radius: 40px; padding: 56px 64px; }
+.sup h2.t { font-size: clamp(34px, 4vw, 60px); }
+.sup-lead { display: block; font-size: 22px; color: var(--soft); margin: 12px 0 26px; max-width: 32em; }
+.pay-tabs { display: inline-flex; gap: 3px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, .25); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08); margin-bottom: 18px; }
+.pay-tabs button { font: inherit; font-size: 18px; color: var(--ink); background: none; border: 0; border-radius: 999px; min-height: 44px; padding: 0 22px; cursor: pointer; transition: background-color .2s, color .2s; }
+.pay-tabs button[aria-selected="true"] { background: var(--amber); color: var(--on); font-weight: 600; }
+.pay { animation: menuIn .25s ease; }
+.pay[hidden], .qr[hidden], .pay-soon[hidden], #kofiBtn[hidden] { display: none; }
+.pay-note { display: block; color: var(--soft); font-size: 18px; margin-bottom: 12px; }
+.pay-soon { display: block; font-size: 20px; }
+.linkish { font: inherit; color: var(--amber); background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.addr { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.addr code { font-size: 15px; padding: 10px 14px; border-radius: 14px; background: rgba(0, 0, 0, .3); word-break: break-all; }
+.copy { font: inherit; font-size: 17px; font-weight: 600; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--amber); color: var(--on); cursor: pointer; }
+.qr { width: 180px; height: 180px; padding: 10px; border-radius: 20px; background: #fff; }
+#support { padding-top: 40px; }
+@media (max-width: 899px) {
+  .sup { grid-template-columns: 1fr; padding: 34px 22px; border-radius: 30px; gap: 20px; text-align: center; }
+  .sup-lead { font-size: 19px; }
+  .addr { justify-content: center; }
+  .qr { display: none; }
+}
 </style>
 </head>
 <body>
@@ -209,7 +246,7 @@ footer .name { padding-bottom: .14em; }
 
 <header class="bar">
   <a class="brand" href="./"><img src="img/icon.svg" alt="" width="32" height="32"><span data-ar="عِمران" data-en="Emran">عِمران</span></a>
-  <div class="lng"><button class="lang" id="lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><div class="menu" id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ar" lang="ar">العربية</button><button type="button" role="menuitemradio" data-l="en" lang="en">English</button></div></div>
+  <nav class="sec" aria-label="Sections"><span class="glide" aria-hidden="true"></span><a href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></nav><div class="lng secm"><button class="lang" id="secBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="الأقسام · Sections"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="menu" id="secMenu" role="menu" hidden><a role="menuitem" href="#show" data-ar="المزايا" data-en="Features">المزايا</a><a role="menuitem" href="#widgets" data-ar="الأدوات" data-en="Widgets">الأدوات</a><a role="menuitem" href="#install" data-ar="التثبيت" data-en="Install">التثبيت</a><a role="menuitem" href="#support" data-ar="ادعمنا" data-en="Support">ادعمنا</a></div></div><div class="lng"><button class="lang" id="lang" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="اللغة · Language"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></button><div class="menu" id="langMenu" role="menu" hidden><button type="button" role="menuitemradio" data-l="ar" lang="ar">العربية</button><button type="button" role="menuitemradio" data-l="en" lang="en">English</button></div></div>
   <a class="get" href="Emran.apk" download="Emran.apk"><span data-ar="حمّل" data-en="Download">حمّل</span></a>
 </header>
 
@@ -295,11 +332,28 @@ footer .name { padding-bottom: .14em; }
   <h2 class="t" data-ar="بلا مقابل، ابتغاء وجه الله" data-en="Free, for the sake of Allah">بلا مقابل، ابتغاء وجه الله</h2>
   <span data-ar="لا حسابات ولا إعلانات ولا تحليلات ولا اشتراكات. المواقيت والقرآن والحفظ والأذكار والحديث كلها تعمل دون إنترنت." data-en="No account, no ads, no analytics, no subscriptions. Prayer times, the Qur&#x27;an, Hifz, adhkar and hadith all work with no internet.">لا حسابات ولا إعلانات ولا تحليلات ولا اشتراكات. المواقيت والقرآن والحفظ والأذكار والحديث كلها تعمل دون إنترنت.</span>
 </div></section>
+<section id="support"><div class="wrap sup">
+  <div class="sup-text">
+    <h2 class="t" data-ar="ادعم عِمران" data-en="Support Emran">ادعم عِمران</h2>
+    <span class="sup-lead" data-ar="عِمران مجاني وسيبقى كذلك. إن نفعك وأحببت أن تعين على استمراره، فهذه طرق الدعم." data-en="Emran is free and will stay free. If it helped you and you'd like to keep it going, here's how.">عِمران مجاني وسيبقى كذلك. إن نفعك وأحببت أن تعين على استمراره، فهذه طرق الدعم.</span>
+    <div class="pay-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" aria-controls="payKofi" id="tabKofi">Ko-fi</button><button type="button" role="tab" aria-selected="false" aria-controls="paySham" id="tabSham" data-ar="شام كاش" data-en="ShamCash">شام كاش</button></div>
+    <div class="pay" id="payKofi" role="tabpanel" aria-labelledby="tabKofi">
+      <span class="pay-note" data-ar="بالبطاقة أو PayPal، من أي مكان." data-en="Card or PayPal, from anywhere.">بالبطاقة أو PayPal، من أي مكان.</span>
+      <a class="get big" id="kofiBtn" href="#" target="_blank" rel="noopener" hidden><span data-ar="ادعم على Ko-fi" data-en="Support on Ko-fi">ادعم على Ko-fi</span></a>
+      <span class="pay-soon" id="kofiSoon"><span data-ar="صفحة Ko-fi جاهزة قريبًا. في سوريا؟" data-en="The Ko-fi page is almost ready. In Syria?">صفحة Ko-fi جاهزة قريبًا. في سوريا؟</span> <button type="button" class="linkish" id="toSham" data-ar="شام كاش يعمل الآن" data-en="ShamCash works today">شام كاش يعمل الآن</button></span>
+    </div>
+    <div class="pay" id="paySham" role="tabpanel" aria-labelledby="tabSham" hidden>
+      <span class="pay-note" data-ar="لمن في سوريا." data-en="For people in Syria.">لمن في سوريا.</span>
+      <div class="addr"><code id="shamAddr" dir="ltr">aba56daf61774cd800ce194dbdd265a5</code><button type="button" class="copy" id="copySham" data-ar="انسخ العنوان" data-en="Copy address">انسخ العنوان</button></div>
+    </div>
+  </div>
+  <img class="qr" id="shamQr" src="img/shamcash-qr.svg" alt="ShamCash QR" width="180" height="180" hidden>
+</div></section>
 </main>
 
 <footer>
   <span class="name" data-ar="عِمران" data-en="Emran">عِمران</span>
-  <div class="links"><a class="ico" href="https://t.me/emran_app" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.1 13 1.3 11.5c-1-.3-1-1 .2-1.5L20.6 2.6c.9-.3 1.6.2 1.3 1.7Z"/></svg></a><a class="ico" href="https://github.com/SammyNashed/Emran" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5Z"/></svg></a><span class="lic">GPL-3.0</span></div>
+  <div class="links"><a class="ico" href="https://t.me/emran_app" aria-label="Telegram" title="Telegram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.9 4.3 18.7 19.4c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.1-8.2c.4-.4-.1-.6-.6-.2L6.1 13 1.3 11.5c-1-.3-1-1 .2-1.5L20.6 2.6c.9-.3 1.6.2 1.3 1.7Z"/></svg></a><a class="ico" href="https://github.com/SammyNashed/Emran" aria-label="GitHub" title="GitHub"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.9 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5Z"/></svg></a><a class="ico" href="#support" aria-label="ادعمنا · Support" title="Support"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></a><span class="lic">GPL-3.0</span></div>
 </footer>
 <script>
 (function () {
@@ -336,6 +390,64 @@ footer .name { padding-bottom: .14em; }
   document.addEventListener('click', function () { if (!menu.hidden) openMenu(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !menu.hidden) { openMenu(false); btn.focus(); } });
   document.querySelectorAll('#langMenu [data-l]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.l === lang); });
+
+  // Sections menu (phones) and support tabs: Ko-fi first, since most visitors aren't in Syria. Put the Ko-fi URL here when it exists.
+  var KOFI_URL = '';
+  // Section links glide like Emran's dock: a pill slides to the tapped link, the page scrolls there smoothly,
+  // and the pill follows whichever section is on screen. "Features" lands on the first story, past the hero.
+  var smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function targetY(id) {
+    if (id === 'show') return root.classList.contains('pin')
+      ? document.getElementById('show').getBoundingClientRect().top + scrollY + innerHeight * .85 + 4
+      : document.querySelector('#steps article').getBoundingClientRect().top + scrollY - 80;
+    return document.getElementById(id).getBoundingClientRect().top + scrollY - 80;
+  }
+  var sec = document.querySelector('.sec'), glide = sec.querySelector('.glide'), secLinks = [].slice.call(sec.querySelectorAll('a'));
+  var cur = null, lock = 0;
+  function mark(id) {
+    if (id === cur) return; cur = id;
+    document.querySelectorAll('#secMenu a').forEach(function (l) { l.classList.toggle('on', l.getAttribute('href') === '#' + id); });
+    secLinks.forEach(function (l) { var on = l.getAttribute('href') === '#' + id; l.classList.toggle('on', on); if (on) l.setAttribute('aria-current', 'true'); else l.removeAttribute('aria-current'); });
+    var on = secLinks.filter(function (l) { return l.getAttribute('href') === '#' + id; })[0];
+    if (!on) { glide.style.opacity = 0; return; }
+    glide.style.opacity = 1; glide.style.width = on.offsetWidth + 'px'; glide.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+  }
+  function spy() {
+    if (Date.now() < lock) return;
+    var y = scrollY + innerHeight * .4, id = null;
+    ['show', 'widgets', 'install', 'support'].forEach(function (k) { if (targetY(k) <= y) id = k; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) id = 'support';
+    mark(id);
+  }
+  addEventListener('scroll', function () { requestAnimationFrame(spy); }, { passive: true });
+  addEventListener('resize', function () { var c = cur; cur = undefined; mark(c); });
+  document.querySelectorAll('.sec a, #secMenu a, .links a[href^="#"]').forEach(function (l) {
+    l.addEventListener('click', function (e) {
+      var id = l.getAttribute('href').slice(1); e.preventDefault();
+      mark(id); lock = Date.now() + 1400;
+      scrollTo({ top: targetY(id), behavior: smooth ? 'smooth' : 'auto' });
+      setTimeout(function () { lock = 0; spy(); }, 1450);
+    });
+  });
+  spy();
+  var sBtn = document.getElementById('secBtn'), sMenu = document.getElementById('secMenu');
+  function secOpen(on, kb) { sMenu.hidden = !on; sBtn.setAttribute('aria-expanded', on); if (on && kb) sMenu.querySelector('a').focus(); }
+  sBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!menu.hidden) openMenu(false); secOpen(sMenu.hidden, e.detail === 0); });
+  sMenu.addEventListener('click', function () { secOpen(false); });
+  document.addEventListener('click', function () { if (!sMenu.hidden) secOpen(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !sMenu.hidden) { secOpen(false); sBtn.focus(); } });
+  btn.addEventListener('click', function () { if (!sMenu.hidden) secOpen(false); });
+  var tk = document.getElementById('tabKofi'), ts = document.getElementById('tabSham');
+  var pk = document.getElementById('payKofi'), ps = document.getElementById('paySham'), qr = document.getElementById('shamQr');
+  function pay(sham) { tk.setAttribute('aria-selected', !sham); ts.setAttribute('aria-selected', sham); pk.hidden = sham; ps.hidden = !sham; qr.hidden = !sham; }
+  tk.addEventListener('click', function () { pay(false); }); ts.addEventListener('click', function () { pay(true); });
+  document.getElementById('toSham').addEventListener('click', function () { pay(true); ts.focus(); });
+  if (KOFI_URL) { var kb = document.getElementById('kofiBtn'); kb.href = KOFI_URL; kb.hidden = false; document.getElementById('kofiSoon').hidden = true; }
+  document.getElementById('copySham').addEventListener('click', function (e) {
+    var b = e.currentTarget, a = document.getElementById('shamAddr').textContent.trim();
+    var done = function () { b.textContent = root.lang === 'ar' ? 'نُسخ' : 'Copied'; setTimeout(function () { b.textContent = b.getAttribute('data-' + root.lang); }, 1600); };
+    if (navigator.clipboard) navigator.clipboard.writeText(a).then(done, done); else done();
+  });
 
   // Instagram, Facebook, TikTok, Snapchat and similar in-app browsers can't download files.
   if (/Instagram|FBAN|FBAV|FB_IAB|Line\/|TikTok|musical_ly|Snapchat|Twitter/i.test(navigator.userAgent)) {
