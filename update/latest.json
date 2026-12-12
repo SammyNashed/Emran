@@ -1,0 +1,55 @@
+{
+ "versionCode": 17,
+ "versionName": "2.3.7",
+ "notes_ar": "جديد: يخبرك عِمران بإشعار واحد حين يصدر إصدار جديد، ويمكنك إيقافه من الإعدادات ← التحديثات. وصار زر الأذكار في الشاشة الرئيسية يفتح قائمة الأذكار كاملة دائمًا، دون اختصار الصباح والمساء. وتبويب الأجزاء في الختمة صار رفًّا من الكتب الزجاجية، مع إصلاح قصّ الجزء المحدّد.",
+ "notes_en": "New: Emran tells you with one quiet notification when a new version is out; switch it off in Settings > Updates. The Adhkar button on Home now always opens the full list, with no morning/evening shortcut. The khatmah Juz tab is now a shelf of glass volumes, and the selected volume is no longer cut off.",
+ "apk": {
+  "parts": [
+   "https://emran-app.pages.dev/download/Emran-2.3.7.apk.0"
+  ],
+  "size": 16393021,
+  "sha256": "bdcc89c5d6293eb8f591d6acdc0eb9493413797c2f42b0cb2bb067eec68adf24"
+ },
+ "patches": [
+  {
+   "url": "https://emran-app.pages.dev/update/Emran-2.3.4-to-2.3.5.emran",
+   "size": 5121724,
+   "fromSha256": "77da81a4f6836322a6c00ed6bad0dedf77fe46f89ee823652cffe5c79b8a1c79",
+   "toSha256": "8f298a3bfe2e0217aa4ab4eee7d17ab449fce037167b3665008bd1274eaf2aa1",
+   "fromVersionCode": 14,
+   "toVersionCode": 15
+  },
+  {
+   "url": "https://emran-app.pages.dev/update/Emran-2.3.4-to-2.3.5-site.emran",
+   "size": 5121620,
+   "fromSha256": "d8bc1248349180574d3ed720fa666d6130b8d700fd7e626c9489173ffd240ac3",
+   "toSha256": "8402bccc6ea862117fb4567ad276db10bcc3b8b4e5e0b08433e0788f818ae839",
+   "fromVersionCode": 14,
+   "toVersionCode": 15
+  },
+  {
+   "url": "https://emran-app.pages.dev/update/Emran-2.3.4-to-2.3.6.emran",
+   "size": 4078613,
+   "fromSha256": "77da81a4f6836322a6c00ed6bad0dedf77fe46f89ee823652cffe5c79b8a1c79",
+   "toSha256": "62239908e31de3ca2adde3b27f2cfa11a81c9339a05976e19381bd2d308a931c",
+   "fromVersionCode": 14,
+   "toVersionCode": 16
+  },
+  {
+   "url": "https://emran-app.pages.dev/update/Emran-2.3.5-to-2.3.6-site.emran",
+   "size": 3934061,
+   "fromSha256": "8402bccc6ea862117fb4567ad276db10bcc3b8b4e5e0b08433e0788f818ae839",
+   "toSha256": "7bba4cfd002c5b440f971e65a21239a3ef6b58be02776321886fd5130c81e170",
+   "fromVersionCode": 15,
+   "toVersionCode": 16
+  },
+  {
+   "url": "https://emran-app.pages.dev/update/Emran-2.3.6-to-2.3.7-site.emran",
+   "size": 3853041,
+   "fromSha256": "7bba4cfd002c5b440f971e65a21239a3ef6b58be02776321886fd5130c81e170",
+   "toSha256": "bdcc89c5d6293eb8f591d6acdc0eb9493413797c2f42b0cb2bb067eec68adf24",
+   "fromVersionCode": 16,
+   "toVersionCode": 17
+  }
+ ]
+}
