@@ -347,7 +347,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
     <span class="sup-lead" data-ar="عِمران مجاني وسيبقى كذلك. إن نفعك وأحببت أن تعين على استمراره، فهذه طرق الدعم." data-en="Emran is free and will stay free. If it helped you and you'd like to keep it going, here's how.">عِمران مجاني وسيبقى كذلك. إن نفعك وأحببت أن تعين على استمراره، فهذه طرق الدعم.</span>
     <div class="pay-tabs" role="tablist"><button type="button" role="tab" aria-selected="true" aria-controls="payKofi" id="tabKofi">Ko-fi</button><button type="button" role="tab" aria-selected="false" aria-controls="paySham" id="tabSham" data-ar="شام كاش" data-en="ShamCash">شام كاش</button></div>
     <div class="pay" id="payKofi" role="tabpanel" aria-labelledby="tabKofi">
-      <span class="pay-note" data-ar="بالبطاقة أو PayPal، من أي مكان." data-en="Card or PayPal, from anywhere.">بالبطاقة أو PayPal، من أي مكان.</span>
+      <span class="pay-note" data-ar="بالبطاقة أو PayPal، من أي مكان. يصل دعم Ko-fi إلى أحد أفراد عائلتي في الخارج، وهو يوصله إليّ." data-en="Card or PayPal, from anywhere. Ko-fi payouts go to a family member abroad, who passes them on to me.">بالبطاقة أو PayPal، من أي مكان. يصل دعم Ko-fi إلى أحد أفراد عائلتي في الخارج، وهو يوصله إليّ.</span>
       <a class="get big" id="kofiBtn" href="#" target="_blank" rel="noopener" hidden><span data-ar="ادعم على Ko-fi" data-en="Support on Ko-fi">ادعم على Ko-fi</span></a>
       <span class="pay-soon" id="kofiSoon"><span data-ar="صفحة Ko-fi جاهزة قريبًا. في سوريا؟" data-en="The Ko-fi page is almost ready. In Syria?">صفحة Ko-fi جاهزة قريبًا. في سوريا؟</span> <button type="button" class="linkish" id="toSham" data-ar="شام كاش يعمل الآن" data-en="ShamCash works today">شام كاش يعمل الآن</button></span>
     </div>
@@ -402,7 +402,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
   document.querySelectorAll('#langMenu [data-l]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.l === lang); });
 
   // Sections menu (phones) and support tabs: Ko-fi first, since most visitors aren't in Syria. Put the Ko-fi URL here when it exists.
-  var KOFI_URL = '';
+  var KOFI_URL = 'https://ko-fi.com/sammy29944';
   // Section links glide like Emran's dock: a pill slides to the tapped link, the page scrolls there smoothly,
   // and the pill follows whichever section is on screen. "Features" lands on the first story, past the hero.
   var smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
