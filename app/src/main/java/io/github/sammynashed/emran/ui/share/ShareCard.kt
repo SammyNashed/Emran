@@ -163,11 +163,21 @@ object ShareCard {
         c.scale(k, k)
         c.translate(-18f, -18f)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.shader = LinearGradient(0f, 18f, 0f, 90f, Color.parseColor("#123B34"), Color.parseColor("#081D1B"), Shader.TileMode.CLAMP)
-        c.drawRect(18f, 18f, 90f, 90f, p)
+        val water = 68.5f
+        p.shader = LinearGradient(0f, 18f, 0f, water, Color.parseColor("#0A0A12"), Color.parseColor("#191322"), Shader.TileMode.CLAMP)
+        c.drawRect(18f, 18f, 90f, water, p)
+        p.shader = LinearGradient(0f, water, 0f, 90f, Color.parseColor("#140E16"), Color.parseColor("#050406"), Shader.TileMode.CLAMP)
+        c.drawRect(18f, water, 90f, 90f, p)
+        p.shader = null
+        io.github.sammynashed.emran.ui.design.RIPPLES.forEach { r ->
+            p.color = androidx.core.graphics.ColorUtils.blendARGB(Color.parseColor("#FF7F24"), Color.parseColor("#8286FF"), r.deep)
+            p.alpha = (Math.pow((1f - r.deep).toDouble(), 1.2) * 0.9 * 255).toInt()
+            c.drawRoundRect(RectF(r.x - r.w / 2f, water + r.y, r.x + r.w / 2f, water + r.y + r.h), r.h / 2f, r.h / 2f, p)
+        }
+        p.alpha = 255
         io.github.sammynashed.emran.ui.design.EMRAN_PILLARS.forEach { (left, top) ->
-            p.shader = LinearGradient(0f, top, 0f, 73f, Color.parseColor("#8FC0BA"), Color.parseColor("#F6DC9C"), Shader.TileMode.CLAMP)
-            c.drawPath(android.graphics.Path().apply { addRoundRect(RectF(left, top, left + 6f, 73f), floatArrayOf(3f, 3f, 3f, 3f, 0f, 0f, 0f, 0f), android.graphics.Path.Direction.CW) }, p)
+            p.shader = LinearGradient(0f, top - 4.5f, 0f, water, Color.parseColor("#8286FF"), Color.parseColor("#FF7F24"), Shader.TileMode.CLAMP)
+            c.drawPath(android.graphics.Path().apply { addRoundRect(RectF(left, top - 4.5f, left + 6f, water), floatArrayOf(3f, 3f, 3f, 3f, 0f, 0f, 0f, 0f), android.graphics.Path.Direction.CW) }, p)
         }
         c.restore()
     }

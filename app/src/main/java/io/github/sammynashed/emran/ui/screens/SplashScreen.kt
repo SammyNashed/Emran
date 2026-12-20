@@ -1,9 +1,6 @@
 package io.github.sammynashed.emran.ui.screens
 
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -11,22 +8,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import io.github.sammynashed.emran.ui.design.EmranGround
+import io.github.sammynashed.emran.ui.design.PillarFoot
 import io.github.sammynashed.emran.ui.design.drawPillars
+import io.github.sammynashed.emran.ui.design.drawReflection
 
 /**
  * Opening the app: Android shows the five pillars the instant the icon is tapped (ic_splash_pillars), this takes over
- * at the same size in the same place, a breath runs through them from first to last, and the dark lifts off Home,
- * which is already there behind it.
+ * at the same size in the same place. They light up, their light runs out over still water and ripples once, and the
+ * night opens onto Home, which is already there behind it.
  *
- * Nothing is held back for show: it starts as soon as Home's first frames are through and takes under four tenths of a second.
+ * Nothing waits for it: Home loads underneath, and the whole scene takes seven tenths of a second.
  */
 @Composable
 fun SplashScreen(onSplashFinished: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val t = remember { Animatable(0f) } // milliseconds
+    val t = remember { androidx.compose.runtime.mutableFloatStateOf(0f) } // milliseconds
     val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
 
     LaunchedEffect(Unit) {
@@ -38,22 +42,37 @@ fun SplashScreen(onSplashFinished: () -> Unit, modifier: Modifier = Modifier) {
             steady = if (last != 0L && n - last < 24_000_000L) steady + 1 else 0
             last = n
         }
-        if (!still) t.animateTo(LENGTH, tween(LENGTH.toInt(), easing = LinearEasing))
+        // Its own clock: a slow frame while Home loads makes the light wait a moment, never jump.
+        val limit = System.nanoTime() + 1_100_000_000L
+        while (!still && t.floatValue < LENGTH && System.nanoTime() < limit) withFrameNanos { n ->
+            t.floatValue += ((n - last) / 1_000_000f).coerceIn(0f, 20f)
+            last = n
+        }
         onSplashFinished()
     }
 
+    val glow = androidx.compose.ui.graphics.ImageBitmap.imageResource(io.github.sammynashed.emran.R.drawable.splash_glow)
     Canvas(modifier.fillMaxSize()) {
-        val now = t.value
-        val lift = ease((now - 80f) / 300f)
-        drawRect(EmranGround, alpha = 1f - lift)
-        drawPillars(center, 288.dp.toPx() / 108f, alpha = 1f - ease((now - 80f) / 220f)) { i ->
-            // Each rises a little in its turn and settles: the five prayers, one after another.
-            val p = ((now - i * 28f) / 220f).coerceIn(0f, 1f)
-            1f + 0.12f * kotlin.math.sin(p * Math.PI.toFloat())
-        }
+        val now = t.floatValue
+        val k = 288.dp.toPx() / 108f
+        val water = center.y + 19f * k
+        val lit = ease(now / 260f)
+        val leave = 1f - ease((now - 420f) / 280f)
+        drawRect(EmranGround, alpha = leave)
+        // The water: a little darker than the sky, warm where the light falls.
+        val below = Size(size.width, size.height - water)
+        drawRect(Brush.verticalGradient(listOf(Color(0xFF140E16), Color(0xFF050406)), water, size.height), Offset(0f, water), below, alpha = lit * leave)
+        drawRect(Brush.radialGradient(listOf(PillarFoot.copy(alpha = 0.26f), PillarFoot.copy(alpha = 0.13f), PillarFoot.copy(alpha = 0.045f), PillarFoot.copy(alpha = 0.01f), Color.Transparent), Offset(center.x, water), 64f * k), Offset(0f, water), below, alpha = lit * leave)
+        drawReflection(center, k, alpha = leave, spread = ease(now / 420f), stir = now / 110f, sway = 0.9f)
+        val side = (108f * k).toInt()
+        drawImage(
+            glow, dstOffset = androidx.compose.ui.unit.IntOffset((center.x - side / 2f).toInt(), (center.y - side / 2f).toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize(side, side), alpha = lit * leave,
+        )
+        drawPillars(center, k, alpha = leave)
     }
 }
 
-private const val LENGTH = 380f
+private const val LENGTH = 700f
 
 private fun ease(x: Float): Float { val v = x.coerceIn(0f, 1f); return v * v * (3f - 2f * v) }

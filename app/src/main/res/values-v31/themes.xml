@@ -7,7 +7,7 @@
         <!-- Emran draws its own day and night (the sky). HyperOS/MIUI "dark mode for apps" would darken it again on
              top (cream turned grey, light pages muddy), so the system must never force-dark this app. -->
         <item name="android:forceDarkAllowed" tools:targetApi="q">false</item>
-        <item name="android:windowSplashScreenBackground">#FF0E2E29</item>
+        <item name="android:windowSplashScreenBackground">#FF0A0A12</item>
         <!-- The same pillars SplashScreen.kt then takes over. -->
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_splash_pillars</item>
     </style>

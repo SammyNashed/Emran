@@ -1,46 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Emran's mark since v1: five pillars, one for each prayer. Its shape never changes; only the colours were retuned (2026-12). -->
+<!-- Emran's mark since v1: five pillars, one for each prayer, indigo to orange. Its shape never changes. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M 31,73 L 31,54 A 3,3 0 0 1 37,54 L 37,73 Z">
+    <group android:translateY="-4.5">
+    <path android:pathData="M31,73 L31,54 A3,3 0 0 1 37,54 L37,73 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="51" android:endX="54" android:endY="73">
-                <item android:color="#8FC0BA" android:offset="0.0" />
-                <item android:color="#F6DC9C" android:offset="1.0" />
+                <item android:color="#8286FF" android:offset="0.0" />
+                <item android:color="#FF7F24" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M 41,73 L 41,46 A 3,3 0 0 1 47,46 L 47,73 Z">
+    <path android:pathData="M41,73 L41,46 A3,3 0 0 1 47,46 L47,73 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="43" android:endX="54" android:endY="73">
-                <item android:color="#8FC0BA" android:offset="0.0" />
-                <item android:color="#F6DC9C" android:offset="1.0" />
+                <item android:color="#8286FF" android:offset="0.0" />
+                <item android:color="#FF7F24" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M 51,73 L 51,38 A 3,3 0 0 1 57,38 L 57,73 Z">
+    <path android:pathData="M51,73 L51,38 A3,3 0 0 1 57,38 L57,73 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="35" android:endX="54" android:endY="73">
-                <item android:color="#8FC0BA" android:offset="0.0" />
-                <item android:color="#F6DC9C" android:offset="1.0" />
+                <item android:color="#8286FF" android:offset="0.0" />
+                <item android:color="#FF7F24" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M 61,73 L 61,46 A 3,3 0 0 1 67,46 L 67,73 Z">
+    <path android:pathData="M61,73 L61,46 A3,3 0 0 1 67,46 L67,73 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="43" android:endX="54" android:endY="73">
-                <item android:color="#8FC0BA" android:offset="0.0" />
-                <item android:color="#F6DC9C" android:offset="1.0" />
+                <item android:color="#8286FF" android:offset="0.0" />
+                <item android:color="#FF7F24" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
-    <path android:pathData="M 71,73 L 71,54 A 3,3 0 0 1 77,54 L 77,73 Z">
+    <path android:pathData="M71,73 L71,54 A3,3 0 0 1 77,54 L77,73 Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear" android:startX="54" android:startY="51" android:endX="54" android:endY="73">
-                <item android:color="#8FC0BA" android:offset="0.0" />
-                <item android:color="#F6DC9C" android:offset="1.0" />
+                <item android:color="#8286FF" android:offset="0.0" />
+                <item android:color="#FF7F24" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
+    </group>
 </vector>

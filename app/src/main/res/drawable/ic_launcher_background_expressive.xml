@@ -1,14 +1,3 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Emran's tile: the valley's pine, darker towards the ground. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
-    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z">
-        <aapt:attr name="android:fillColor">
-            <gradient android:type="linear" android:startX="54" android:startY="18" android:endX="54" android:endY="90">
-                <item android:color="#123B34" android:offset="0.0" />
-                <item android:color="#081D1B" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-</vector>
+<!-- Night over still water: the glow and the reflection of the pillars (made by ~/emran-design/icon-2026-12/apply_water.py). -->
+<bitmap xmlns:android="http://schemas.android.com/apk/res/android" android:src="@drawable/ic_launcher_scene" android:gravity="fill" />

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The window behind the first frame: the same pillars the app opens on, so a cold start never flashes. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item><color android:color="#FF0E2E29" /></item>
+    <item><color android:color="#FF0A0A12" /></item>
     <item android:width="288dp" android:height="288dp" android:gravity="center" android:drawable="@drawable/ic_splash_pillars" />
 </layer-list>
