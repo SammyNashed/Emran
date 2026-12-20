@@ -9,9 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -22,7 +22,7 @@ import io.github.sammynashed.emran.ui.design.drawReflection
 
 /**
  * Opening the app: Android shows the five pillars the instant the icon is tapped (ic_splash_pillars), this takes over
- * at the same size in the same place. They light up, their light runs out over still water and ripples once, and the
+ * at the same size in the same place. They light up, their light ripples once in a small pool of water at their feet, and the
  * night opens onto Home, which is already there behind it.
  *
  * Nothing waits for it: Home loads underneath, and the whole scene takes seven tenths of a second.
@@ -59,10 +59,17 @@ fun SplashScreen(onSplashFinished: () -> Unit, modifier: Modifier = Modifier) {
         val lit = ease(now / 260f)
         val leave = 1f - ease((now - 420f) / 280f)
         drawRect(EmranGround, alpha = leave)
-        // The water: a little darker than the sky, warm where the light falls.
-        val below = Size(size.width, size.height - water)
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF140E16), Color(0xFF050406)), water, size.height), Offset(0f, water), below, alpha = lit * leave)
-        drawRect(Brush.radialGradient(listOf(PillarFoot.copy(alpha = 0.26f), PillarFoot.copy(alpha = 0.13f), PillarFoot.copy(alpha = 0.045f), PillarFoot.copy(alpha = 0.01f), Color.Transparent), Offset(center.x, water), 64f * k), Offset(0f, water), below, alpha = lit * leave)
+        // The water is only a small pool of light under the pillars, gone before it reaches anything else on the screen.
+        val pool = 31f * k
+        withTransform({
+            clipRect(top = water)
+            scale(1f, 0.62f, Offset(center.x, water))
+        }) {
+            drawCircle(
+                Brush.radialGradient(listOf(PillarFoot.copy(alpha = 0.28f), PillarFoot.copy(alpha = 0.15f), PillarFoot.copy(alpha = 0.05f), Color.Transparent), Offset(center.x, water), pool),
+                pool, Offset(center.x, water), alpha = lit * leave,
+            )
+        }
         drawReflection(center, k, alpha = leave, spread = ease(now / 420f), stir = now / 110f, sway = 0.9f)
         val side = (108f * k).toInt()
         drawImage(
