@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -67,6 +69,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sammynashed.emran.R
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
+import io.github.sammynashed.emran.ui.design.quietStars
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.localization.LocalAppLanguage
@@ -85,21 +93,18 @@ import kotlin.math.abs
 @Composable
 fun QiblaCompassScreen(
     viewModel: PrayerViewModel,
-    onBack: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val ar = LocalAppLanguage.current == "ar"
     val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val lat by viewModel.latitude.collectAsState()
     val lon by viewModel.longitude.collectAsState()
     val q = rememberQiblaReading(lat, lon)
 
     fun hasCamera() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-    // Already allowed once: go straight to the room view. Otherwise start on the compass and
-    // explain, in words, before the system asks.
-    var wantRoom by remember { mutableStateOf(hasCamera()) }
+    // The compass first, always: the camera view is one tap away, explained in words before the system asks.
+    var wantRoom by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         wantRoom = ok
@@ -116,11 +121,12 @@ fun QiblaCompassScreen(
 
     LaunchedEffect(q.facing) {
         if (q.facing) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            qiblaBuzz(context)
         }
     }
 
     if (roomView) {
+        androidx.activity.compose.BackHandler { wantRoom = false }
         Box(modifier.fillMaxSize().background(Color.Black)) {
             CameraFeed(Modifier.fillMaxSize())
             QiblaArOverlay(q)
@@ -128,12 +134,11 @@ fun QiblaCompassScreen(
                 Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                RoundCamButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onBack)
-                RoundCamButton(Icons.Outlined.Explore, if (ar) "البوصلة" else "Compass") { wantRoom = false }
+                RoundCamButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "البوصلة" else "Compass") { wantRoom = false }
             }
             val (line, sub) = if (q.ready && !q.upright) {
                 (if (ar) "أمسك الهاتف بشكل عمودي" else "Hold the phone upright") to null
-            } else qiblaHint(q, ar)
+            } else qiblaHint(q, ar).let { (l, extra) -> listOfNotNull(l.first, l.second).joinToString(" ") to extra }
             Column(
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 40.dp, start = 24.dp, end = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -153,53 +158,96 @@ fun QiblaCompassScreen(
         return
     }
 
-    // The dial takes what the header, the hint and the camera button leave, so on a short
-    // phone it shrinks instead of pushing the button under the dock.
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
-    val dialSize = minOf(maxWidth * 0.80f, maxHeight - 400.dp).coerceAtLeast(170.dp)
-    val tight = maxHeight < 720.dp
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(horizontal = Space.screen)
-            .padding(bottom = 124.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        ScreenHeader(title = if (ar) "القبلة" else "Qibla", onBack = onBack)
-        Spacer(Modifier.weight(1f))
-        QiblaDial(q, Modifier.size(dialSize))
-        Spacer(Modifier.height(if (tight) 12.dp else 28.dp))
-        AnimatedContent(
-            targetState = qiblaHint(q, ar),
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
-            label = "hint",
-        ) { (line, sub) ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(line, color = sky.ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                if (sub != null) {
-                    Spacer(Modifier.height(6.dp))
-                    Text(sub, color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center)
+    val open = io.github.sammynashed.emran.ui.design.LocalOpenSky.current
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val up = if (land) sky else open
+    val (line, sub) = qiblaHint(q, ar)
+    val bearing = remember(lat, lon) { (io.github.sammynashed.emran.ui.screens.qiblaBearing(lat, lon) + 0.5f).toInt() % 360 }
+    Column(modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = Space.screen + 4.dp).padding(top = if (land) 4.dp else 36.dp)) {
+            Text(
+                if (ar) "القبلة" else "Qibla", color = up.ink, fontSize = cappedSp(if (ar) 50f else 54f, 1.1f), lineHeight = cappedSp(if (ar) 72f else 62f, 1.1f),
+                fontWeight = FontWeight.Light, letterSpacing = if (ar) 0.sp else (-1.6).sp, maxLines = 1, modifier = Modifier.quietStars(),
+            )
+            AnimatedContent(targetState = line to sub, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, contentKey = { it.first.first }, label = "hint") { (l, extra) ->
+                Column {
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append(l.first)
+                            if (l.second != null) { append(" "); pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Medium)); append(l.second!!); pop() }
+                        },
+                        color = up.ink, fontSize = 22.sp, lineHeight = 29.sp, fontWeight = FontWeight.Light, modifier = Modifier.quietStars(),
+                    )
+                    if (extra != null) Text(extra, color = up.inkSoft, fontSize = 16.sp, modifier = Modifier.quietStars())
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        // The camera is an extra, asked for politely and explained first.
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            GlassButton(
-                if (ar) "اعرض القبلة في غرفتك" else "Show the Qibla in your room",
-                onClick = {
-                    if (hasCamera()) wantRoom = true else ask.launch(Manifest.permission.CAMERA)
-                },
-                filled = true,
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                if (refused) (if (ar) "الكاميرا غير مسموحة. يمكنك السماح بها من إعدادات الهاتف." else "Camera access is off. You can allow it in the phone's settings.")
-                else (if (ar) "تُستخدم الكاميرا للعرض فقط. لا يُسجَّل ولا يُحفظ أي شيء." else "The camera is only used to show the view. Nothing is recorded or saved."),
-                color = sky.inkSoft, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp,
-            )
+        // The dial: a wide arc of the horizon, wider than the screen, with the Qibla as a light on it.
+        Box(Modifier.weight(1f).fillMaxWidth().clipToBounds(), contentAlignment = Alignment.BottomCenter) {
+            QiblaArc(q, bearing, Modifier.fillMaxSize())
+            Column(Modifier.padding(bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("$bearing°", color = sky.ink, fontSize = cappedSp(50f, 1.1f), lineHeight = cappedSp(58f, 1.1f), fontWeight = FontWeight.Light, bypassNumerals = true)
+                Text(if (ar) "من الشمال" else "from north", color = sky.inkSoft, fontSize = 16.sp)
+                Spacer(Modifier.height(14.dp))
+                Row(
+                    Modifier.pressRow({ if (hasCamera()) wantRoom = true else ask.launch(Manifest.permission.CAMERA) }, corner = 27.dp)
+                        .background(sky.ink.copy(alpha = 0.10f)).heightIn(min = 54.dp).padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(Icons.Outlined.PhotoCamera, null, tint = sky.ink, modifier = Modifier.size(22.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(if (ar) "اعرض القبلة في غرفتك" else "Show the Qibla in your room", color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+                if (refused) Text(
+                    if (ar) "الكاميرا غير مسموحة. يمكنك السماح بها من إعدادات الهاتف." else "Camera access is off. You can allow it in the phone's settings.",
+                    color = sky.inkSoft, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp, start = 24.dp, end = 24.dp),
+                )
+            }
         }
+        Spacer(Modifier.height(if (land) 12.dp else 104.dp))
     }
+}
+
+/**
+ * The compass as a horizon: short marks every three degrees, a longer one every thirty, turning with the phone. The
+ * bright mark at the top is straight ahead; the light is the Qibla. When they meet, the light opens into a ring.
+ */
+@Composable
+private fun QiblaArc(q: QiblaReading, bearing: Int, modifier: Modifier) {
+    val sky = LocalSky.current
+    val angle = rememberMatAngle(q.turn)
+    val lit by animateFloatAsState(if (q.facing) 1f else 0f, tween(320), label = "lit")
+    val window = androidx.compose.ui.platform.LocalView.current
+    val ground = remember { mutableFloatStateOf(0f) }
+    val y = remember { mutableFloatStateOf(0f) }
+    // One ring of light travels out the moment the phone lines up.
+    val ring = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(q.facing) { if (q.facing) { ring.snapTo(0f); ring.animateTo(1f, tween(1100)) } }
+    Canvas(modifier.onGloballyPositioned { y.floatValue = it.positionInRoot().y; ground.floatValue = window.height * 0.545f }) {
+        val r = minOf(size.width * 0.62f, size.height * 0.86f)
+        // Below the hills, on the ground, with room for the number inside it.
+        val c = Offset(size.width / 2, r + maxOf(34.dp.toPx(), minOf(ground.floatValue - y.floatValue, size.height - 250.dp.toPx())))
+        val turn = if (q.ready) angle else 0f
+        for (i in 0 until 120) {
+            val deg = i * 3f + turn - bearing // the long marks count from north
+            val near = kotlin.math.cos(Math.toRadians(deg.toDouble())).toFloat()
+            if (near < -0.35f) continue
+            val long = i % 10 == 0
+            val rad = Math.toRadians(deg.toDouble())
+            val dir = Offset(kotlin.math.sin(rad).toFloat(), -kotlin.math.cos(rad).toFloat())
+            val len = (if (long) 18.dp else 10.dp).toPx()
+            drawLine(androidx.compose.ui.graphics.lerp(sky.ink, sky.accent, lit).copy(alpha = ((if (long) 0.85f else 0.38f) + 0.15f * lit) * ((near + 0.35f) / 0.6f).coerceIn(0f, 1f)), c + dir * (r - len), c + dir * r, 1.4.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        // Straight ahead.
+        drawLine(sky.ink, Offset(c.x, c.y - r - 18.dp.toPx()), Offset(c.x, c.y - r - 6.dp.toPx()), 3.dp.toPx(), androidx.compose.ui.graphics.StrokeCap.Round)
+        if (ring.value < 1f) drawCircle(sky.accent.copy(alpha = 0.7f * (1f - ring.value)), (14 + 150 * ring.value).dp.toPx(), Offset(c.x, c.y - r), style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
+        if (q.ready) {
+            val rad = Math.toRadians(turn.toDouble())
+            val at = c + Offset(kotlin.math.sin(rad).toFloat(), -kotlin.math.cos(rad).toFloat()) * r
+            val halo = (26 + 26 * lit).dp.toPx()
+            drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(sky.accent.copy(alpha = 0.42f + 0.3f * lit), sky.accent.copy(alpha = 0f)), at, halo), halo, at)
+            drawCircle(sky.accent, (10 + 6 * lit).dp.toPx(), at)
+        }
     }
 }
 
@@ -213,14 +261,25 @@ private fun RoundCamButton(icon: androidx.compose.ui.graphics.vector.ImageVector
     }
 }
 
-/** The one line a user reads (and, rarely, a quieter second line). */
-fun qiblaHint(q: QiblaReading, ar: Boolean): Pair<String, String?> = when {
-    !q.ready -> (if (ar) "جارٍ تحديد الاتجاه…" else "Finding the direction…") to null
-    q.calibrate -> (if (ar) "حرّك الهاتف على شكل ٨" else "Move your phone in a figure 8") to
-        (if (ar) "بعيداً عن المعادن والمغناطيس" else "away from metal and magnets")
-    q.facing -> (if (ar) "أنت باتجاه القبلة" else "You're facing the Qibla") to null
-    q.turn > 0 -> (if (abs(q.turn) < 25f) (if (ar) "دوّر قليلاً لليمين" else "Turn a little right") else (if (ar) "دوّر لليمين" else "Turn right")) to null
-    else -> (if (abs(q.turn) < 25f) (if (ar) "دوّر قليلاً لليسار" else "Turn a little left") else (if (ar) "دوّر لليسار" else "Turn left")) to null
+/** Two firm pulses: felt in the hand even when the phone's touch vibration is turned off. */
+private fun qiblaBuzz(context: android.content.Context) {
+    @Suppress("DEPRECATION")
+    val v = context.getSystemService(android.content.Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+    runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 70, 90, 160), intArrayOf(0, 190, 0, 255), -1))
+        else @Suppress("DEPRECATION") v.vibrate(longArrayOf(0, 70, 90, 160), -1)
+    }
+}
+
+/** The one line a user reads, with its degrees apart, and (rarely) a quieter second line. */
+fun qiblaHint(q: QiblaReading, ar: Boolean): Pair<Pair<String, String?>, String?> = when {
+    !q.ready -> ((if (ar) "جارٍ تحديد الاتجاه…" else "Finding the direction…") to null) to null
+    // The direction always shows; when the compass is disturbed the line under it says so.
+    else -> when {
+        q.facing -> (if (ar) "أنت باتجاه القبلة" else "You're facing the Qibla") to null
+        q.turn > 0 -> (if (ar) "دُر يميناً" else "Turn right") to "${abs(q.turn).toInt()}°"
+        else -> (if (ar) "دُر يساراً" else "Turn left") to "${abs(q.turn).toInt()}°"
+    } to if (q.calibrate) (if (ar) "البوصلة غير دقيقة الآن: حرّك الهاتف على شكل 8" else "Compass is unsure: move the phone in a figure 8") else null
 }
 
 /**
@@ -239,43 +298,6 @@ fun rememberMatAngle(turn: Float): Float {
         last = turn
     }
     return unwrapped
-}
-
-/**
- * A ring with a mark at the top (straight ahead of the phone), the Kaaba on the ring where the
- * Qibla is, and the prayer mat pointing at it. Flat colours only.
- */
-@Composable
-fun QiblaDial(q: QiblaReading, modifier: Modifier = Modifier) {
-    val sky = LocalSky.current
-    val angle = rememberMatAngle(q.turn)
-    val lit by animateFloatAsState(if (q.facing) 1f else 0f, tween(260), label = "lit")
-    Box(modifier.aspectRatio(1f), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2 - 14.dp.toPx()
-            // The ring: thin and quiet, firmer once aligned.
-            drawCircle(sky.ink.copy(alpha = 0.18f + 0.30f * lit), r, style = Stroke((1.5f + 1.5f * lit).dp.toPx()))
-            // Straight ahead: a short bar at the top.
-            val w = 4.dp.toPx()
-            drawRoundRect(
-                color = sky.ink.copy(alpha = 0.55f + 0.45f * lit),
-                topLeft = Offset(center.x - w / 2, center.y - r - 13.dp.toPx()),
-                size = Size(w, 15.dp.toPx()),
-                cornerRadius = CornerRadius(w / 2),
-            )
-            // The Kaaba, on the ring, in the direction of the Qibla.
-            rotate(if (q.ready) angle else 0f) {
-                drawKaaba(Offset(center.x, center.y - r), 22.dp.toPx(), sky.ink)
-            }
-        }
-        Image(
-            painter = painterResource(R.drawable.prayer_mat),
-            contentDescription = null,
-            modifier = Modifier
-                .fillMaxSize(0.62f)
-                .graphicsLayer { rotationZ = if (q.ready) angle else 0f },
-        )
-    }
 }
 
 /** A flat little Kaaba: a black block with the gold band of the kiswa, on a thin halo. */

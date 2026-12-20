@@ -186,7 +186,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "المظهر" else "LOOK")
+                GlassSectionLabel(if (ar) "المظهر" else "Look")
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.AutoAwesome, minHeight = 50.dp,
@@ -230,7 +230,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "متى وكيف" else "WHEN AND HOW")
+                GlassSectionLabel(if (ar) "متى وكيف" else "When and how")
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.Schedule, minHeight = 50.dp,
@@ -253,7 +253,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "الأذكار" else "ADHKAR")
+                GlassSectionLabel(if (ar) "الأذكار" else "Adhkar")
                 GlassGroup {
                     val n = choices.count { it.id in picked }
                     SettingsRow(
@@ -354,7 +354,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                             Box(
                                 Modifier.size(34.dp).clip(CircleShape).background(
                                     ac.argb?.let { androidx.compose.ui.graphics.Color(it).let { c -> androidx.compose.ui.graphics.SolidColor(c) } }
-                                        ?: Brush.horizontalGradient(listOf(io.github.sammynashed.emran.ui.design.EmranIndigo, io.github.sammynashed.emran.ui.design.EmranOrange)),
+                                        ?: Brush.horizontalGradient(listOf(io.github.sammynashed.emran.ui.design.EmranMist, io.github.sammynashed.emran.ui.design.EmranSun)),
                                 ).border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f), CircleShape),
                             )
                             Spacer(Modifier.height(6.dp))

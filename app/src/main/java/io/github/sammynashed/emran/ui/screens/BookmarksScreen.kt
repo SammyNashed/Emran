@@ -54,6 +54,7 @@ import io.github.sammynashed.emran.data.repository.QuranRepository
 import io.github.sammynashed.emran.ui.design.GlassSectionLabel
 import io.github.sammynashed.emran.ui.design.GlassSegmented
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.design.glassSurface
@@ -162,8 +163,8 @@ fun BookmarksScreen(
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
                 title = when {
-                    tab == "quran" -> if (ar) "المحفوظات · القرآن" else "Saved · Qur'an"
-                    else -> if (ar) "المحفوظات · الأذكار والأحاديث" else "Saved · Adhkar & Hadith"
+                    tab == "quran" -> if (ar) "المحفوظات" else "Saved"
+                    else -> if (ar) "المحفوظات" else "Saved"
                 },
                 onBack = onBack,
                 modifier = Modifier.padding(horizontal = Space.screen),
@@ -188,9 +189,8 @@ fun BookmarksScreen(
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .glassSurface(18.dp)
-                                    .clickable { onOpenAyah(row.bookmark.surah, row.bookmark.ayah) }
-                                    .padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+                                    .pressRow({ onOpenAyah(row.bookmark.surah, row.bookmark.ayah) })
+                                    .padding(start = 4.dp, top = 10.dp, bottom = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -209,7 +209,7 @@ fun BookmarksScreen(
                                     Text(
                                         (if (ar) "الصفحة ${row.page} · الجزء ${juzOf(row.page)}" else "Page ${row.page} · Juz ${juzOf(row.page)}") +
                                             " · " + savedWhen(row.bookmark.savedAt, ar),
-                                        color = sky.inkSoft, fontSize = 12.sp,
+                                        color = sky.inkSoft, fontSize = 14.sp,
                                     )
                                 }
                                 Icon(
@@ -271,24 +271,21 @@ private fun SavedCard(row: SavedItem, onOpen: () -> Unit, onRemove: () -> Unit) 
     Row(
         Modifier
             .fillMaxWidth()
-            .glassSurface(18.dp)
-            .clickable(onClick = onOpen)
-            .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            .pressRow(onOpen)
+            .padding(start = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(Modifier.weight(1f)) {
             // The tag: what this is for, in its category's colour.
             Row(
                 Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background((row.tagColor ?: sky.ink).copy(alpha = 0.16f))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .padding(vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(row.tagColor ?: sky.ink))
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    row.tag, color = sky.ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                    row.tag, color = sky.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, bypassNumerals = true,
                 )
             }
@@ -296,8 +293,8 @@ private fun SavedCard(row: SavedItem, onOpen: () -> Unit, onRemove: () -> Unit) 
             Text(
                 row.body,
                 color = sky.ink.copy(alpha = 0.9f),
-                fontSize = if (row.arabic) 17.sp else 14.sp,
-                lineHeight = if (row.arabic) 28.sp else 21.sp,
+                fontSize = if (row.arabic) 19.sp else 16.sp,
+                lineHeight = if (row.arabic) 31.sp else 24.sp,
                 fontFamily = if (row.arabic) SurahNameFontFamily else null,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis,

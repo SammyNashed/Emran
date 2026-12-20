@@ -133,7 +133,7 @@ class WidgetStyleActivity : ComponentActivity() {
             }
             Column(
                 Modifier.fillMaxSize()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF3A2A6A), Color(0xFF1B2140), Color(0xFF0E1424))))
+                    .background(Brush.verticalGradient(listOf(Color(0xFF6FA9BE), Color(0xFF2E6068), Color(0xFF123B34))))
                     .statusBarsPadding().navigationBarsPadding().padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {

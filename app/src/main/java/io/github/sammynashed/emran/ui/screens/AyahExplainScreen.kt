@@ -101,7 +101,7 @@ fun AyahExplainScreen(
             GlassBackButton(onBack)
             Spacer(Modifier.width(Space.lg))
             Column(Modifier.weight(1f)) {
-                Text(if (ar) "آية اليوم" else "Ayah of the day", color = sky.ink, fontSize = 24.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (ar) "آية اليوم" else "Ayah of the day", color = sky.ink, fontSize = 27.sp, lineHeight = 36.sp)
                 page?.let {
                     Text(
                         if (ar) "سورة ${it.surahAr} · الآية $ayah" else "${it.surahEn} $surah:$ayah",
@@ -138,8 +138,8 @@ fun AyahExplainScreen(
         if (p != null) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.md)) {
                 // The ayah.
-                GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 28.dp) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             p.arabic, color = sky.ink, fontSize = 28.sp, lineHeight = 46.sp,
                             fontFamily = MushafFontFamily, textAlign = TextAlign.Center, bypassNumerals = true,
@@ -154,8 +154,8 @@ fun AyahExplainScreen(
                 }
                 // The explanation.
                 if (p.explanation != null) {
-                    GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 28.dp, tint = 0.8f) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp)) {
                             Text(
                                 if (ar) "التفسير" else "Explanation",
                                 color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,

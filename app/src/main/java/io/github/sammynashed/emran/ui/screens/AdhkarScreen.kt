@@ -63,6 +63,8 @@ import io.github.sammynashed.emran.ui.design.GlassIconButton
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.GlassSectionLabel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.GlassDivider
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.localization.LocalAppLanguage
@@ -95,11 +97,10 @@ fun AdhkarScreen(
             },
         )
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Adaptive(330.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 124.dp),
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-            verticalArrangement = Arrangement.spacedBy(Space.md),
+            horizontalArrangement = Arrangement.spacedBy(Space.xl),
         ) {
             val core = folders.filter { !it.isHisn }
             val hisn = folders.filter { it.isHisn }
@@ -114,7 +115,7 @@ fun AdhkarScreen(
             if (hisn.isNotEmpty() && categories.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column(Modifier.padding(top = Space.lg)) {
-                        GlassSectionLabel(if (ar) "حصن المسلم" else "HISN AL-MUSLIM")
+                        GlassSectionLabel(if (ar) "حصن المسلم" else "Hisn al-Muslim")
                         Text(
                             text = if (ar) "${hisn.size} بابًا في ${categories.size} أقسام."
                             else "${hisn.size} chapters in ${categories.size} themes.",
@@ -181,10 +182,7 @@ fun adhkarIcon(name: String): androidx.compose.ui.graphics.vector.ImageVector = 
     else -> Icons.Default.Book
 }
 
-/**
- * A square glass card: icon in a soft disc, the title, and how many adhkar it holds.
- * Gives a little under a finger, like the rows elsewhere.
- */
+/** A folder of adhkar as one line on the ground: its icon, its name, how many it holds. */
 @Composable
 fun AdhkarFolderWidget(
     folder: AdhkarFolder,
@@ -196,49 +194,19 @@ fun AdhkarFolderWidget(
     onClick: () -> Unit,
 ) {
     val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "press")
-    val title = if (lang == "ar") folder.titleAr else folder.titleEn
-
-    // Scrolling grid: tint and rim, no lens (a bent copy of the sky would drift as it scrolls).
-    GlassPanel(
-        modifier = modifier
-            .fillMaxWidth()
-            // At least near-square, taller when a big font needs it (a fixed square cut the count off).
-            .heightIn(min = 150.dp)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = source, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        cornerRadius = 28.dp,
-        lens = false,
-    ) {
-        Column(
-            Modifier.fillMaxSize().padding(14.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+    Column(modifier.fillMaxWidth()) {
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().pressRow(onClick).heightIn(min = 62.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier.size(56.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f)),
-                contentAlignment = Alignment.Center,
-            ) { Icon(adhkarIcon(folder.icon), contentDescription = null, tint = sky.ink, modifier = Modifier.size(28.dp)) }
-            Spacer(Modifier.height(12.dp))
-            // The title is capped so the count below is always the thing that survives.
-            // minLines = maxLines: a one-line title keeps the room of a long one, so every card in a grid
-            // is the same size (a grid row never evens out its cards by itself).
+            Icon(adhkarIcon(folder.icon), contentDescription = null, tint = sky.ink.copy(alpha = 0.85f), modifier = Modifier.size(23.dp))
             Text(
-                text = title, color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, lineHeight = 20.sp,
-                minLines = titleLines, maxLines = titleLines, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                text = if (lang == "ar") folder.titleAr else folder.titleEn, color = sky.ink, fontSize = 18.sp, lineHeight = 25.sp,
+                maxLines = titleLines, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 18.dp, end = 12.dp),
             )
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = countLabel ?: adhkarCountLabel(folder.items.size, lang),
-                color = sky.inkSoft, fontSize = 12.sp, maxLines = 1, textAlign = TextAlign.Center,
-            )
+            Text(countLabel ?: adhkarCountLabel(folder.items.size, lang), color = sky.inkSoft, fontSize = 14.sp, maxLines = 1)
         }
+        GlassDivider()
     }
 }
 
@@ -263,11 +231,10 @@ fun AdhkarCategoryScreen(
             onBack = onNavigateBack,
         )
         LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
+            columns = GridCells.Adaptive(330.dp),
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(bottom = 124.dp),
-            horizontalArrangement = Arrangement.spacedBy(Space.md),
-            verticalArrangement = Arrangement.spacedBy(Space.md),
+            horizontalArrangement = Arrangement.spacedBy(Space.xl),
         ) {
             items(chapters, key = { it.id }) { folder ->
                 // Chapter titles are sentences ("What to say upon completing ablution"),

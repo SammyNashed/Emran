@@ -87,11 +87,11 @@ private fun Color.blendWith(other: Color, fraction: Float): Color {
 
 // Preset 1: Google's Material 3 Expressive (Default)
 val ExpressiveThemeColors = AppColors(
-    primary = Color(0xFF6366F1),      // Vibrant Indigo
-    secondary = Color(0xFFF97316),    // Vibrant Energetic Orange
-    background = Color(0xFF0F0E17),   // Deep dark midnight
-    surface = Color(0xFF1E1B2E),      // Deep expressive purple-grey
-    onPrimary = Color.White,
+    primary = Color(0xFF8FC0BA),      // The valley's haze
+    secondary = Color(0xFFF6DC9C),    // Its light
+    background = Color(0xFF0B1F24),   // Night ground
+    surface = Color(0xFF17302F),      // Pine shade
+    onPrimary = Color(0xFF0B1F24),
     onBackground = Color(0xFFF1F5F9), // Slidely off-white / slate-100
     grayMuted = Color(0xFF94A3B8),    // Cool gray
     success = Color(0xFF10B981)       // Vivid mint

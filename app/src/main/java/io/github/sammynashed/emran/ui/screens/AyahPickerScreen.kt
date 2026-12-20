@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import io.github.sammynashed.emran.data.repository.QuranRepository
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.localization.LocalAppLanguage
@@ -132,30 +133,21 @@ fun AyahPickerScreen(
                 hits.isEmpty() -> if (ar) "لا نتائج. جرّب اسم السورة ورقم الآية." else "Nothing found. Try a surah and ayah number."
                 else -> ""
             },
-            color = sky.inkSoft, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp),
+            color = sky.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp),
         )
         Spacer(Modifier.height(Space.sm))
         LazyColumn(
             Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(0.dp),
             contentPadding = PaddingValues(bottom = 124.dp),
         ) {
             items(hits, key = { "${it.surah}:${it.ayah}" }) { h ->
-                GlassPanel(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onPick(h.surah, h.ayah)
-                        },
-                    cornerRadius = 24.dp,
-                    tint = 0.8f,
-                    lens = false,
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp)) {
+                io.github.sammynashed.emran.ui.design.GlassDivider()
+                Column(Modifier.fillMaxWidth().pressRow({ onPick(h.surah, h.ayah) })) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp)) {
                         Text(
                             if (ar) "سورة ${h.surahAr} · الآية ${h.ayah}" else "${h.surahEn} ${h.surah}:${h.ayah}",
-                            color = sky.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                            color = sky.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(

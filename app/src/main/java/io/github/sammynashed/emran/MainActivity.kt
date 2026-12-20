@@ -45,9 +45,10 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import io.github.sammynashed.emran.ui.screens.*
 import io.github.sammynashed.emran.ui.theme.*
 import io.github.sammynashed.emran.ui.components.cosmicAuroraBackground
-import io.github.sammynashed.emran.ui.design.DockTab
-import io.github.sammynashed.emran.ui.design.GlassDock
-import io.github.sammynashed.emran.ui.design.GlassTier
+import io.github.sammynashed.emran.ui.design.ValleyNavBar
+import io.github.sammynashed.emran.ui.design.ValleyNavRail
+import io.github.sammynashed.emran.ui.design.ValleyScene
+import io.github.sammynashed.emran.ui.design.valleyTabs
 import io.github.sammynashed.emran.ui.design.SkyDebug
 import io.github.sammynashed.emran.ui.design.SkyHost
 
@@ -71,6 +72,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // These hold Compose state in an object. Whoever touches them first creates that state, and if a background
+        // thread does it while Home is composing, Home crashes on reading it. So: here, before any thread starts.
+        io.github.sammynashed.emran.data.DailyAyat.version.intValue
+        io.github.sammynashed.emran.data.TafsirLibrary.version.intValue
         // Updating from 2.3.4: move what that version kept inside the app into the app's own storage (nothing to do, and
         // nothing touched, in the light build). See LegacyCarry.
         if (io.github.sammynashed.emran.BuildConfig.BRIDGE) {
@@ -79,11 +84,16 @@ class MainActivity : ComponentActivity() {
         }
         takeUpdateFile(intent)
         io.github.sammynashed.emran.data.TimeFormat.ensureLoaded(this)
-        runCatching { io.github.sammynashed.emran.service.BootReceiver.ensureDaily(applicationContext) }
         io.github.sammynashed.emran.data.HijriAdjust.ensure(applicationContext)
-        runCatching { io.github.sammynashed.emran.service.AdhkarReminders.scheduleAll(applicationContext) }
-        runCatching { io.github.sammynashed.emran.service.FloatingDhikr.schedule(applicationContext) }
-        runCatching { io.github.sammynashed.emran.data.update.UpdateWatch.schedule(applicationContext) }
+        // Re-arming reminders talks to the system several times; none of it is needed to draw Home.
+        Thread {
+            runCatching { io.github.sammynashed.emran.service.BootReceiver.ensureDaily(applicationContext) }
+            runCatching { io.github.sammynashed.emran.service.AdhkarReminders.scheduleAll(applicationContext) }
+            runCatching { io.github.sammynashed.emran.service.FloatingDhikr.schedule(applicationContext) }
+            runCatching { io.github.sammynashed.emran.data.update.UpdateWatch.schedule(applicationContext) }
+        }.start()
+        // Android's launch screen shows the same pillars SplashScreen takes over, so it simply steps aside.
+        if (android.os.Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { it.remove() }
         // Transparent bars with no contrast scrim, so the sky runs right under them.
         enableEdgeToEdge(
             statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
@@ -177,8 +187,9 @@ class MainActivity : ComponentActivity() {
                                 launchSingleTop = true
                                 restoreState = true
                             }
-                        } else if (route in setOf("quran", "finetune")) {
-                            activeTabRoute = route!!
+                        } else if (route in setOf("quran", "dhikr", "qibla", "compass", "finetune", "home")) {
+                            activeTabRoute = if (route == "compass") "qibla" else route!!
+                            navController.popBackStack("home", false)
                         } else if (route?.startsWith("quran_surah/") == true) {
                             // A reminder (al-Kahf on Friday) opens its surah in Tilawah.
                             activeTabRoute = "quran"
@@ -201,20 +212,32 @@ class MainActivity : ComponentActivity() {
                         // The Quran tab is on the sky for its front pages (how to read, which surah);
                         // the reader itself keeps its page colours, so it is not a sky screen.
                         val quranState by quranViewModel.uiState.collectAsState()
-                        val skyScreen = (currentRoute == "home" && activeTabRoute == "home") ||
-                            (currentRoute == "home" && activeTabRoute == "quran" &&
-                                quranState !is io.github.sammynashed.emran.ui.viewmodel.QuranUiState.SuccessVerses) ||
-                            (currentRoute == "home" && activeTabRoute == "finetune") ||
-                            currentRoute == "prayer_times" || currentRoute == "calendar" || currentRoute == "reciters" || currentRoute == "quran_player" || currentRoute == "compass" ||
-                            currentRoute == "dhikr" || currentRoute?.startsWith("ayah/") == true || currentRoute == "ayah_pick" ||
-                            currentRoute == "testers" || currentRoute?.startsWith("quran_video") == true || currentRoute == "adhan_behavior" || currentRoute == "storage" || currentRoute == "prayer_status" || currentRoute == "floating_dhikr" || currentRoute == "floating_dhikr_pick" || currentRoute == "calculation" || currentRoute == "reliable_alerts" || currentRoute == "adhkar" || currentRoute?.startsWith("adhkar_category/") == true ||
-                            currentRoute?.startsWith("adhkar_detail/") == true ||
-                            currentRoute == "hadith" || currentRoute?.startsWith("hadith_") == true || currentRoute?.startsWith("bookmarks") == true ||
-                            // The khatmah pages sit on the sky like every other page.
-                            currentRoute?.startsWith("khatmah_") == true
+                        val onTab = currentRoute == "home"
+                        // Everything stands in the valley except an open mushaf page, which keeps its own paper.
+                        val skyScreen = !(onTab && activeTabRoute == "quran" && quranState is io.github.sammynashed.emran.ui.viewmodel.QuranUiState.SuccessVerses)
+                        // Where the camera looks: high and wide on Today and Dhikr, lower on Quran and Qibla, a strip
+                        // of hills behind the header everywhere else.
+                        val innerPage = io.github.sammynashed.emran.ui.design.ValleyInner.requests > 0
+                        val scene = when {
+                            !onTab || innerPage || isLandscape && activeTabRoute != "home" -> ValleyScene.Inner
+                            activeTabRoute == "home" -> ValleyScene.Today
+                            activeTabRoute == "dhikr" -> ValleyScene.Dhikr
+                            activeTabRoute == "qibla" -> ValleyScene.Qibla
+                            activeTabRoute == "quran" -> ValleyScene.Quran
+                            activeTabRoute == "finetune" -> ValleyScene.Today
+                            else -> ValleyScene.Inner
+                        }
+                        val selectTab: (String) -> Unit = { key ->
+                            activeTabRoute = key
+                            // A plain pop back to the tabs. (popUpTo{saveState} + restoreState brought back the very
+                            // sub-screen it had just popped, so a tab could land on a stale screen.)
+                            if (currentRoute != "home") navController.popBackStack("home", false)
+                        }
+                        val tabs = remember(currentLanguage) { valleyTabs(currentLanguage == "ar") }
                         SkyHost(
                             viewModel = viewModel,
                             showSky = skyScreen,
+                            scene = scene,
                             fallbackLightBars = AppTheme.colors.isLight,
                         ) {
                             Scaffold(
@@ -241,35 +264,7 @@ class MainActivity : ComponentActivity() {
                                         .fillMaxSize()
                                         .padding(paddingValues)
                                 ) {
-                             if (isLandscape && dockVisible) {
-                                LandscapeSideDock(
-                                    currentRoute = activeTabRoute,
-                                    onNavigateHome = {
-                                        activeTabRoute = "home"
-                                        if (currentRoute != "home") {
-                                            // Plain pop back to Home. The old popUpTo{saveState}+restoreState call restored the very
-                                    // sub-screen it had just popped, so "Home" could land on a stale screen.
-                                    navController.popBackStack("home", false)
-                                        }
-                                    },
-                                    onNavigateQuran = {
-                                        activeTabRoute = "quran"
-                                        if (currentRoute != "home") {
-                                            // Plain pop back to Home. The old popUpTo{saveState}+restoreState call restored the very
-                                    // sub-screen it had just popped, so "Home" could land on a stale screen.
-                                    navController.popBackStack("home", false)
-                                        }
-                                    },
-                                    onNavigateSettings = {
-                                        activeTabRoute = "finetune"
-                                        if (currentRoute != "home") {
-                                            // Plain pop back to Home. The old popUpTo{saveState}+restoreState call restored the very
-                                    // sub-screen it had just popped, so "Home" could land on a stale screen.
-                                    navController.popBackStack("home", false)
-                                        }
-                                    }
-                                )
-                            }
+                            if (isLandscape && dockVisible) ValleyNavRail(tabs, activeTabRoute, selectTab)
 
                             Box(
                                 modifier = Modifier
@@ -310,12 +305,20 @@ class MainActivity : ComponentActivity() {
                                     },
                                 ) {
                                     composable("home") {
+                                        // Back from any tab returns to Today; from Today it leaves the app.
+                                        androidx.activity.compose.BackHandler(enabled = activeTabRoute != "home") { activeTabRoute = "home" }
                                         androidx.compose.animation.AnimatedContent(
                                             targetState = activeTabRoute,
+                                            // The content travels with the camera: a short glide toward the tab that was tapped,
+                                            // same curve and length, the old words gone before the new ones settle.
                                             transitionSpec = {
-                                                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(150)) +
-                                                    androidx.compose.animation.scaleIn(initialScale = 0.985f, animationSpec = androidx.compose.animation.core.tween(240, easing = NavEase))) togetherWith
-                                                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(110))
+                                                val order = listOf("home", "quran", "dhikr", "qibla", "finetune")
+                                                val dir = (if (order.indexOf(targetState) > order.indexOf(initialState)) 1 else -1) * (if (currentLanguage == "ar") -1 else 1)
+                                                val move = androidx.compose.animation.core.tween<androidx.compose.ui.unit.IntOffset>(460, easing = io.github.sammynashed.emran.ui.design.CameraEase)
+                                                (androidx.compose.animation.slideInHorizontally(move) { dir * it / 9 } +
+                                                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300, delayMillis = 70))) togetherWith
+                                                    (androidx.compose.animation.slideOutHorizontally(move) { -dir * it / 9 } +
+                                                        androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(150))) using null
                                             },
                                             label = "tabs",
                                         ) { tab ->
@@ -325,12 +328,8 @@ class MainActivity : ComponentActivity() {
                                                 HomeScreen(
                                                     viewModel = viewModel,
                                                     onNavigateToPrayers = { navController.navigate("prayer_times") { launchSingleTop = true } },
-                                                    onNavigateToQibla = { navController.navigate("compass") { launchSingleTop = true } },
-                                                    onNavigateToTasbeeh = { navController.navigate("dhikr") { launchSingleTop = true } },
                                                     onNavigateToLocation = { navController.navigate("calculation") { launchSingleTop = true } },
                                                     onOpenCalendar = { navController.navigate("calendar") { launchSingleTop = true } },
-                                                    onOpenHadith = { navController.navigate("hadith") { launchSingleTop = true } },
-                                                    onOpenAdhkar = { navController.navigate("adhkar") { launchSingleTop = true } },
                                                     onOpenAyah = { surah, ayah ->
                                                         navController.navigate("ayah/$surah/$ayah") { launchSingleTop = true }
                                                     },
@@ -355,9 +354,15 @@ class MainActivity : ComponentActivity() {
                                                     },
                                                 )
                                             }
+                                            "dhikr" -> DhikrScreen(onOpenAdhkar = { navController.navigate("adhkar") { launchSingleTop = true } })
+                                            "qibla" -> QiblaCompassScreen(viewModel = viewModel)
                                             "finetune" -> {
                                                 FineTuneScreen(
                                                     viewModel = viewModel,
+                                                    onBackToToday = { activeTabRoute = "home" },
+                                                    onOpenHadith = { navController.navigate("hadith") { launchSingleTop = true } },
+                                                    onOpenAdhkar = { navController.navigate("adhkar") { launchSingleTop = true } },
+                                                    onOpenCalendar = { navController.navigate("calendar") { launchSingleTop = true } },
                                                     onOpenAcknowledgements = { navController.navigate("testers") },
                                                     onOpenAdhanBehavior = { navController.navigate("adhan_behavior") { launchSingleTop = true } },
                                                     onOpenCalculation = { navController.navigate("calculation") { launchSingleTop = true } },
@@ -508,11 +513,6 @@ class MainActivity : ComponentActivity() {
                                             },
                                         )
                                     }
-                                    composable("dhikr") {
-                                        DhikrScreen(
-                                             onBack = { navController.popBackStack() }
-                                         )
-                                    }
 
                                     composable("calculation") {
                                         io.github.sammynashed.emran.ui.screens.CalculationScreen(
@@ -613,55 +613,18 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
 
-                                    composable("compass") {
-                                        QiblaCompassScreen(
-                                             viewModel = viewModel,
-                                             onBack = { navController.popBackStack() }
-                                         )
-                                    }
 
                                 }
 
                                 if (!isLandscape) {
-                                    // FLOATING iOS LIQUID GLASS DOCK OVERLAY
-                                    val dockAlpha by androidx.compose.animation.core.animateFloatAsState(
-                                        targetValue = if (dockVisible) 1f else 0f,
-                                        animationSpec = androidx.compose.animation.core.tween(500),
-                                        label = "DockAlpha"
-                                    )
-                                    
-                                    // The garden pages are full screen: the dock leaves at once instead of fading over them.
-                                    if (dockAlpha > 0f && currentRoute?.startsWith("khatmah_") != true) {
-                                        val ar = currentLanguage == "ar"
-                                        GlassDock(
-                                            tabs = listOf(
-                                                DockTab(
-                                                    "home", if (ar) "الرئيسية" else "Home",
-                                                    Icons.Outlined.Home, Icons.Filled.Home,
-                                                    Modifier.testTag("nav_home"),
-                                                ),
-                                                DockTab(
-                                                    "quran", if (ar) "القرآن" else "Quran",
-                                                    Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook,
-                                                    Modifier.testTag("nav_quran"),
-                                                ),
-                                                DockTab(
-                                                    "finetune", if (ar) "الإعدادات" else "Settings",
-                                                    Icons.Outlined.Settings, Icons.Filled.Settings,
-                                                    Modifier.testTag("nav_finetune"),
-                                                ),
-                                            ),
-                                            selectedKey = activeTabRoute,
-                                            onSelect = { key ->
-                                                activeTabRoute = key
-                                                if (currentRoute != "home") navController.popBackStack("home", false)
-                                            },
-                                            modifier = Modifier
-                                                .align(Alignment.BottomCenter)
-                                                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp)
-                                                .graphicsLayer(alpha = dockAlpha),
+                                    val navAlpha by animateFloatAsState(if (dockVisible) 1f else 0f, androidx.compose.animation.core.tween(260), label = "nav")
+                                    // The garden pages are full screen: the tabs leave at once instead of fading over them.
+                                    if (navAlpha > 0f && currentRoute?.startsWith("khatmah_") != true) {
+                                        ValleyNavBar(
+                                            tabs, activeTabRoute, selectTab,
+                                            Modifier.align(Alignment.BottomCenter).graphicsLayer(alpha = navAlpha),
                                         )
-                                    } // End if (dockAlpha > 0f)
+                                    }
                             } // End if (!isLandscape)
                         } // End inner Box (content weight 1f) (Wait, no, the Box before NavHost)
                     } // row closing
@@ -678,11 +641,6 @@ class MainActivity : ComponentActivity() {
                 if (showAlertsGuide) {
                     AlertsGuide(ar = currentLanguage == "ar", onDone = { showAlertsGuide = false; SkyDebug.forceGuide = false })
                 }
-                // The splash sits on top of Home inside Home's own sky, and paints that same sky texture,
-                // so there is one sky to render and fading the splash out reveals Home with no seam.
-                if (showSplash) {
-                    SplashScreen(onSplashFinished = { showSplash = false })
-                }
                 
                 
 
@@ -691,12 +649,8 @@ class MainActivity : ComponentActivity() {
                 } // my inner box closing
             } // my inner composition local provider
             } // else closing
-                // First run: setup has no sky of its own, so the splash brings one.
-                if (showSplash && (!isOnboardingCompleted || SkyDebug.forceOnboarding)) {
-                    SkyHost(viewModel = viewModel) {
-                        SplashScreen(onSplashFinished = { showSplash = false })
-                    }
-                }
+                // Over Home or setup alike: the pillars, then whichever is behind them.
+                if (showSplash) SplashScreen(onSplashFinished = { showSplash = false })
             } // MyApplicationTheme closing
         } // outer CompositionLocalProvider closing
     } // setContent closing
@@ -753,7 +707,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Lets a developer pin the sky's hour or the glass tier from adb; see [SkyDebug]. */
+    /** Lets a developer pin the sky's hour from adb; see [SkyDebug]. */
     private fun applyDesignDebugExtras(intent: android.content.Intent?) {
         if (intent == null) return
         if (intent.hasExtra("SKY_DEBUG_MIN")) {
@@ -781,6 +735,7 @@ class MainActivity : ComponentActivity() {
             if (points.size >= 2) runSkyPath(points, clouds)
             intent.removeExtra("SKY_PATH")
         }
+        if (intent.hasExtra("QIBLA_TURN")) SkyDebug.qiblaTurn = intent.getFloatExtra("QIBLA_TURN", 999f).takeIf { it < 360f }
         if (intent.hasExtra("FORCE_GUIDE")) SkyDebug.forceGuide = intent.getBooleanExtra("FORCE_GUIDE", false)
         intent.getStringExtra("QURAN_SEARCH")?.let { SkyDebug.searchQuery = it }
         if (intent.hasExtra("AYAH_INDEX")) SkyDebug.ayahIndex = intent.getIntExtra("AYAH_INDEX", 0)
@@ -799,9 +754,6 @@ class MainActivity : ComponentActivity() {
         if (intent.hasExtra("FORCE_FRIDAY")) SkyDebug.forceFriday = intent.getBooleanExtra("FORCE_FRIDAY", false)
         if (intent.hasExtra("LANG_DEBUG")) {
             SkyDebug.language = intent.getStringExtra("LANG_DEBUG")?.takeIf { it == "ar" || it == "en" }
-        }
-        if (intent.hasExtra("GLASS_TIER")) {
-            SkyDebug.glassTier = runCatching { GlassTier.valueOf(intent.getStringExtra("GLASS_TIER").orEmpty()) }.getOrNull()
         }
     }
 
@@ -834,53 +786,6 @@ class MainActivity : ComponentActivity() {
             }
         }
         return super.onKeyDown(keyCode, event)
-    }
-}
-
-@Composable
-private fun LandscapeSideDock(
-    currentRoute: String,
-    onNavigateHome: () -> Unit,
-    onNavigateQuran: () -> Unit,
-    onNavigateSettings: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    // Landscape: the dock stands up on the side, a glass pill on the sky with the same three tabs.
-    val sky = io.github.sammynashed.emran.ui.design.LocalSky.current
-    Box(modifier.width(88.dp).fillMaxHeight().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
-        io.github.sammynashed.emran.ui.design.GlassPanel(cornerRadius = 36.dp) {
-            Column(
-                Modifier.padding(vertical = 14.dp, horizontal = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                io.github.sammynashed.emran.ui.design.EmranMark(36.dp)
-                Spacer(Modifier.height(4.dp))
-                listOf(
-                    Triple("home", Icons.Outlined.Home to Icons.Filled.Home, onNavigateHome),
-                    Triple("quran", Icons.AutoMirrored.Outlined.MenuBook to Icons.AutoMirrored.Filled.MenuBook, onNavigateQuran),
-                    Triple("finetune", Icons.Outlined.Settings to Icons.Filled.Settings, onNavigateSettings),
-                ).forEach { (key, icons, go) ->
-                    val selected = currentRoute == key
-                    Box(
-                        Modifier
-                            .size(56.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (selected) sky.ink.copy(alpha = 0.16f) else Color.Transparent)
-                            .clickable(onClick = go)
-                            .testTag("nav_${key}_landscape"),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            if (selected) icons.second else icons.first,
-                            contentDescription = key,
-                            tint = if (selected) sky.ink else sky.inkSoft,
-                            modifier = Modifier.size(26.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 

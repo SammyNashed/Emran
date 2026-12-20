@@ -143,11 +143,11 @@ fun FloatingDhikrPickScreen(onBack: () -> Unit, viewModel: AdhkarViewModel = vie
                 }
 
                 category != null -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Adaptive(330.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
-                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     items(folders.filter { it.category == category.id }, key = { it.id }) { f ->
                         AdhkarFolderWidget(
@@ -158,11 +158,11 @@ fun FloatingDhikrPickScreen(onBack: () -> Unit, viewModel: AdhkarViewModel = vie
                 }
 
                 else -> LazyVerticalGrid(
-                    columns = GridCells.Fixed(2),
+                    columns = GridCells.Adaptive(330.dp),
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(bottom = 24.dp),
                     horizontalArrangement = Arrangement.spacedBy(Space.md),
-                    verticalArrangement = Arrangement.spacedBy(Space.md),
+                    verticalArrangement = Arrangement.spacedBy(0.dp),
                 ) {
                     val core = folders.filter { !it.isHisn }
                     val hisn = folders.filter { it.isHisn }
@@ -175,7 +175,7 @@ fun FloatingDhikrPickScreen(onBack: () -> Unit, viewModel: AdhkarViewModel = vie
                     }
                     if (hisn.isNotEmpty() && categories.isNotEmpty()) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            GlassSectionLabel(if (ar) "حصن المسلم" else "HISN AL-MUSLIM", Modifier.padding(top = Space.lg))
+                            GlassSectionLabel(if (ar) "حصن المسلم" else "Hisn al-Muslim", Modifier.padding(top = Space.lg))
                         }
                         items(categories, key = { "category-${it.id}" }) { cat ->
                             val chapters = hisn.filter { it.category == cat.id }

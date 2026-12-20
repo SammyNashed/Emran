@@ -114,19 +114,16 @@ fun RecitersScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 val surahsHere = remember(changes, r) { AudioStore.installedSurahs(context, r.id).size }
                 val progressFlow = remember(r) { AudioDownloadWorker.progress(context, r) }
                 val progress by progressFlow.collectAsState(initial = null)
-                GlassPanel(
-                    modifier = Modifier.fillMaxWidth().clickable {
+                io.github.sammynashed.emran.ui.design.GlassDivider()
+                Column(Modifier.fillMaxWidth().clickable {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         Reciters.choose(context, r)
                         chosen = r.id
                         AudioStore.notifyChanged() // the reader's Listen row follows the new voice
-                    },
-                    cornerRadius = Radius.row,
-                    lens = false,
-                ) {
+                    }) {
                     Column {
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = 68.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+                            Modifier.fillMaxWidth().heightIn(min = 66.dp).padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             GlassIconButton(
@@ -134,11 +131,11 @@ fun RecitersScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                 contentDescription = if (ar) "استماع" else "Preview",
                                 onClick = { toggle(r) },
                             )
-                            Spacer(Modifier.width(16.dp))
+                            Spacer(Modifier.width(8.dp))
                             Column(Modifier.weight(1f)) {
                                 Text(if (ar) r.ar else r.en, color = sky.ink, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                                 if (isChosen) {
-                                    Text(if (ar) "قارئك" else "Your reciter", color = sky.inkSoft, fontSize = 13.sp)
+                                    Text(if (ar) "قارئك" else "Your reciter", color = sky.inkSoft, fontSize = 14.sp)
                                 }
                                 if (r.wholeSurah) {
                                     // Say it up front: no ayah marking, and which surahs exist.
@@ -226,14 +223,14 @@ private fun ReciterStorage(
 ) {
     val context = LocalContext.current
     val sky = LocalSky.current
-    Column(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 10.dp)) {
         if (progress != null) {
             val (done, total) = progress
             val pct = if (total > 0) done * 100 / total else 0
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(if (ar) "جارٍ التنزيل… $pct%" else "Downloading… $pct%", color = sky.inkSoft, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                Text(if (ar) "جارٍ التنزيل… $pct%" else "Downloading… $pct%", color = sky.inkSoft, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 TextButton(onClick = { AudioDownloadWorker.cancel(context, r) }) {
-                    Text(if (ar) "إيقاف" else "Stop", color = sky.ink, fontSize = 13.sp)
+                    Text(if (ar) "إيقاف" else "Stop", color = sky.ink, fontSize = 14.sp)
                 }
             }
             LinearProgressIndicator(
@@ -246,21 +243,21 @@ private fun ReciterStorage(
         if (surahsHere > 0) {
             Text(
                 if (surahsHere == 114) (if (ar) "القرآن كاملًا على هاتفك" else "The whole Qur'an is on your phone")
-                else (if (ar) "$surahsHere سورة على هاتفك" else "$surahsHere surah(s) on your phone"),
-                color = sky.inkSoft, fontSize = 13.sp,
+                else (if (ar) "$surahsHere سورة على هاتفك" else (if (surahsHere == 1) "1 surah on your phone" else "$surahsHere surahs on your phone")),
+                color = sky.inkSoft, fontSize = 14.sp,
             )
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Column {
             if (surahsHere < 114) {
-                TextButton(onClick = onWhole) {
+                TextButton(onClick = onWhole, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                     Text(
                         (if (ar) "نزّل القرآن كاملًا · نحو " else "Download the whole Qur'an · about ") + sizeLabel(AudioStore.wholeQuranBytes(r), ar),
-                        color = sky.ink, fontSize = 13.sp,
+                        color = sky.ink, fontSize = 14.sp,
                     )
                 }
             }
             if (surahsHere > 0) {
-                TextButton(onClick = onDelete) { Text(if (ar) "حذف" else "Delete", color = sky.ink, fontSize = 13.sp) }
+                TextButton(onClick = onDelete, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) { Text(if (ar) "حذف" else "Delete", color = sky.ink, fontSize = 14.sp) }
             }
         }
     }

@@ -85,11 +85,12 @@ import io.github.sammynashed.emran.data.QuranChapter
 import io.github.sammynashed.emran.data.audio.AudioStore
 import io.github.sammynashed.emran.data.audio.QuranAudio
 import io.github.sammynashed.emran.data.audio.Reciters
-import io.github.sammynashed.emran.ui.design.EmranIndigo
-import io.github.sammynashed.emran.ui.design.EmranOrange
+import io.github.sammynashed.emran.ui.design.EmranMist
+import io.github.sammynashed.emran.ui.design.EmranSun
 import io.github.sammynashed.emran.ui.design.GlassDialog
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.design.drawEmranMark
@@ -109,17 +110,7 @@ import kotlin.math.sin
 @Composable
 fun QuranPlayerScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     val now = QuranAudio.state.collectAsState().value
-    if (now == null) {
-        // Choosing a surah is an ordinary page on the sky; the player's night only comes with a recitation.
-        QuranPlayerContent(onBack, modifier)
-        return
-    }
-    // Inside the player the page sits on the cover's own night, so its text is always the light ink.
-    val night = LocalSky.current.copy(darkInk = 0f)
-    Box(Modifier.fillMaxSize()) {
-        EmranBackdrop(now.playing, Modifier.fillMaxSize())
-        CompositionLocalProvider(LocalSky provides night) { QuranPlayerContent(onBack, modifier) }
-    }
+    QuranPlayerContent(onBack, modifier)
 }
 
 @Composable
@@ -236,7 +227,7 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
         Box(Modifier.height(36.dp), contentAlignment = Alignment.Center) {
             if (repeat != QuranAudio.Repeat.OFF) {
                 Row(
-                    Modifier.clip(RoundedCornerShape(14.dp)).background(EmranOrange.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 5.dp),
+                    Modifier.clip(RoundedCornerShape(14.dp)).background(sky.accent.copy(alpha = 0.16f)).padding(horizontal = 12.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(if (repeat == QuranAudio.Repeat.AYAH) Icons.Filled.RepeatOne else Icons.Filled.Repeat, null, tint = sky.ink, modifier = Modifier.size(16.dp))
@@ -303,7 +294,7 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
                 ) {
                     Icon(
                         if (n.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (ar) "تشغيل/إيقاف" else "Play/pause",
-                        tint = if (sky.darkInk > 0.5f) Color.White else Color(0xFF0B1B33), modifier = Modifier.size(40.dp),
+                        tint = sky.onWhite, modifier = Modifier.size(40.dp),
                     )
                 }
                 RoundIcon(Icons.Filled.SkipNext, if (ar) "الآية السابقة" else "Next ayah", 56.dp) { if (ar) QuranAudio.previous() else QuranAudio.next() }
@@ -414,8 +405,8 @@ private fun SideButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
         Modifier.clip(RoundedCornerShape(16.dp)).clickable { onClick() }.padding(horizontal = 4.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(icon, label, tint = if (active) EmranOrange else sky.ink, modifier = Modifier.size(26.dp))
-        Text(label, color = if (active) EmranOrange else sky.inkSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Icon(icon, label, tint = if (active) sky.accent else sky.ink, modifier = Modifier.size(26.dp))
+        Text(label, color = if (active) sky.accent else sky.inkSoft, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -423,15 +414,15 @@ private fun SideButton(icon: androidx.compose.ui.graphics.vector.ImageVector, la
 private fun SurahRow(name: String, number: Int, current: Boolean, onClick: () -> Unit, onRemove: (() -> Unit)?) {
     val sky = LocalSky.current
     val ar = LocalAppLanguage.current == "ar"
-    GlassPanel(Modifier.fillMaxWidth().clickable { onClick() }, cornerRadius = 22.dp, tint = if (current) 1.3f else 0.8f, lens = false) {
-        Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(CircleShape).background(sky.ink.copy(alpha = if (current) 0.9f else 0.12f)), contentAlignment = Alignment.Center) {
-                if (current) Icon(Icons.Filled.PlayArrow, null, tint = if (sky.darkInk > 0.5f) Color.White else Color(0xFF0B1B33), modifier = Modifier.size(18.dp))
-                else Text("$number", color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    Column(Modifier.fillMaxWidth().pressRow(onClick)) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(CircleShape).background(if (current) sky.ink else androidx.compose.ui.graphics.Color.Transparent), contentAlignment = Alignment.Center) {
+                if (current) Icon(Icons.Filled.PlayArrow, null, tint = sky.onWhite, modifier = Modifier.size(18.dp))
+                else Text("$number", color = sky.ink.copy(alpha = 0.6f), fontSize = 15.sp)
             }
             Spacer(Modifier.width(12.dp))
             Text(
-                if (ar) "سورة $name" else name, color = sky.ink, fontSize = if (ar) 22.sp else 16.sp,
+                if (ar) "سورة $name" else name, color = sky.ink, fontSize = if (ar) 23.sp else 18.sp,
                 fontFamily = if (ar) SurahNameFontFamily else null, modifier = Modifier.weight(1f).padding(vertical = 6.dp), maxLines = 1,
             )
             if (onRemove != null) {
@@ -523,55 +514,7 @@ private const val FLOOR = 0.08f
 private const val GATE = 0.22f
 
 /**
- * The player's page: the night behind Emran's logo (deep indigo above, an ember horizon below,
- * stars and a soft halo), blurred like light through frosted glass and slowly breathing while
- * the recitation plays.
- */
-@Composable
-fun EmranBackdrop(playing: Boolean, modifier: Modifier = Modifier) {
-    val motion by animateFloatAsState(if (playing) 1f else 0f, tween(900), label = "backdrop")
-    val t = playClock(playing)
-    val stars = remember {
-        val rnd = java.util.Random(7)
-        List(70) { floatArrayOf(rnd.nextFloat(), rnd.nextFloat() * 0.75f, 1f + rnd.nextFloat() * 2.2f, rnd.nextFloat() * 6.28f, 0.3f + rnd.nextFloat() * 0.8f) }
-    }
-    // The page itself starts below the status bar and ends above the gesture bar; the night must
-    // still reach both screen edges, so it is laid out taller than its slot and shifted up.
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    val top = WindowInsets.statusBars.getTop(density)
-    val bottom = WindowInsets.navigationBars.getBottom(density)
-    Canvas(
-        modifier
-            .layout { measurable, c ->
-                // Plus a margin all round: a blur fades out at its edges, and those edges must fall off-screen.
-                val m = 48.dp.roundToPx()
-                val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth + 2 * m, c.maxHeight + top + bottom + 2 * m))
-                layout(c.maxWidth, c.maxHeight) { placeable.place(-m, -top - m) }
-            }
-            .blur(18.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded),
-    ) {
-        val w = size.width; val h = size.height
-        drawRect(Brush.verticalGradient(listOf(Color(0xFF070B1F), Color(0xFF151A45), Color(0xFF3A2350), Color(0xFF7A3A2E))))
-        drawCircle(
-            Brush.radialGradient(listOf(EmranOrange.copy(alpha = 0.45f + 0.08f * sin(t * 0.6f) * motion), Color.Transparent), Offset(w / 2, h * 1.05f), w * 1.1f),
-            radius = w * 1.1f, center = Offset(w / 2, h * 1.05f),
-        )
-        drawCircle(
-            Brush.radialGradient(listOf(EmranIndigo.copy(alpha = 0.40f + 0.10f * sin(t * 0.9f) * motion), Color.Transparent), Offset(w / 2, h * 0.36f), w * 0.8f),
-            radius = w * 0.8f, center = Offset(w / 2, h * 0.36f),
-        )
-        for (st in stars) {
-            val a = (0.6f + 0.4f * sin(t * st[4] + st[3]) * motion).coerceIn(0.15f, 1f)
-            drawCircle(Color.White.copy(alpha = a * 0.9f), radius = st[2].dp.toPx(), center = Offset(st[0] * w, st[1] * h))
-        }
-        // A light veil so the text above always reads.
-        drawRect(Color.Black.copy(alpha = 0.18f))
-    }
-}
-
-/**
- * Musik's squiggly seekbar in Emran's colours: the played part is a travelling wave in the mark's
- * indigo-to-orange, the rest a quiet line; the wave calms when paused or while dragging.
+ * The played part is a travelling wave in the light of the hour, the rest a quiet line; the wave calms when paused or while dragging.
  */
 @Composable
 fun QuranSeekBar(
@@ -615,7 +558,7 @@ fun QuranSeekBar(
             loop?.let { l ->
                 val x0 = pad + w * l.start; val x1 = maxOf(pad + w * l.endInclusive, x0 + 4.dp.toPx())
                 val bh = 18.dp.toPx()
-                drawRoundRect(EmranOrange.copy(alpha = 0.22f), Offset(x0, mid - bh / 2), Size(x1 - x0, bh), CornerRadius(bh / 2))
+                drawRoundRect(sky.accent.copy(alpha = 0.22f), Offset(x0, mid - bh / 2), Size(x1 - x0, bh), CornerRadius(bh / 2))
             }
             if (x + gap < size.width - pad) drawLine(sky.ink.copy(alpha = 0.18f), Offset(x + gap, mid), Offset(size.width - pad, mid), stroke, StrokeCap.Round)
             if (x - gap > pad) {
@@ -625,7 +568,7 @@ fun QuranSeekBar(
                     path.lineTo(px, mid + sin((px / waveLen) * 2f * PI.toFloat() - phase) * a * ease)
                     px += 2f
                 }
-                drawPath(path, Brush.horizontalGradient(listOf(EmranIndigo, EmranOrange), pad, size.width - pad), style = Stroke(stroke, cap = StrokeCap.Round))
+                drawPath(path, androidx.compose.ui.graphics.SolidColor(sky.accent), style = Stroke(stroke, cap = StrokeCap.Round))
             }
             val tw = (if (drag != null) 8 else 6).dp.toPx(); val th = 24.dp.toPx()
             drawRoundRect(sky.ink, Offset(x - tw / 2, mid - th / 2), Size(tw, th), CornerRadius(tw / 2))

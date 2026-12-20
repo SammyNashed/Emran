@@ -149,43 +149,27 @@ object ShareCard {
         }
     }
 
-    /** Liquid glass: a pale translucent body, a brighter top edge, and a hairline rim. */
+    /** A flat, quiet panel. */
     private fun drawGlass(c: Canvas, r: RectF) {
-        val radius = 60f
-        c.drawRoundRect(r, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.argb(54, 255, 255, 255), Color.argb(22, 255, 255, 255), Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(r, radius, radius, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = 2.5f
-            shader = LinearGradient(0f, r.top, 0f, r.bottom, Color.argb(130, 255, 255, 255), Color.argb(34, 255, 255, 255), Shader.TileMode.CLAMP)
-        })
+        c.drawRoundRect(r, 60f, 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(24, 255, 255, 255) })
     }
 
     /** The launcher icon itself, [s] pixels wide, centred on ([cx], [cy]). */
     internal fun drawLauncherIcon(c: Canvas, cx: Float, cy: Float, s: Float) {
-        // The launcher icon itself: dark tile, five pillars fading indigo to orange.
         val k = s / 72f                       // the icon's visible 72-unit square -> s px
-        val ox = cx - s / 2f
-        val oy = cy - s / 2f
-        fun X(v: Float) = ox + (v - 18f) * k
-        fun Y(v: Float) = oy + (v - 18f) * k
-        val tile = RectF(ox, oy, ox + s, oy + s)
-        c.drawRoundRect(tile, s * 0.267f, s * 0.267f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#0A0A0A") })
-        c.drawRoundRect(tile, s * 0.267f, s * 0.267f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, Y(18f), 0f, Y(90f), Color.argb(38, 99, 102, 241), Color.argb(38, 249, 115, 22), Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(tile, s * 0.267f, s * 0.267f, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = s / 75f; color = Color.argb(60, 255, 255, 255)
-        })
-        listOf(51f to 31f, 43f to 41f, 35f to 51f, 43f to 61f, 51f to 71f).forEach { (top, left) ->
-            val r = 3f * k
-            val rect = RectF(X(left), Y(top), X(left + 6f), Y(73f))
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(0f, Y(top), 0f, Y(73f), Color.parseColor("#6366F1"), Color.parseColor("#F97316"), Shader.TileMode.CLAMP)
-            }
-            c.drawRoundRect(rect, r, r, paint)
-            c.drawRect(rect.left, rect.top + r, rect.right, rect.bottom, paint)
+        c.save()
+        c.translate(cx - s / 2f, cy - s / 2f)
+        c.clipPath(android.graphics.Path().apply { addRoundRect(RectF(0f, 0f, s, s), s * 0.25f, s * 0.25f, android.graphics.Path.Direction.CW) })
+        c.scale(k, k)
+        c.translate(-18f, -18f)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.shader = LinearGradient(0f, 18f, 0f, 90f, Color.parseColor("#123B34"), Color.parseColor("#081D1B"), Shader.TileMode.CLAMP)
+        c.drawRect(18f, 18f, 90f, 90f, p)
+        io.github.sammynashed.emran.ui.design.EMRAN_PILLARS.forEach { (left, top) ->
+            p.shader = LinearGradient(0f, top, 0f, 73f, Color.parseColor("#8FC0BA"), Color.parseColor("#F6DC9C"), Shader.TileMode.CLAMP)
+            c.drawPath(android.graphics.Path().apply { addRoundRect(RectF(left, top, left + 6f, 73f), floatArrayOf(3f, 3f, 3f, 3f, 0f, 0f, 0f, 0f), android.graphics.Path.Direction.CW) }, p)
         }
+        c.restore()
     }
 
     private fun drawHeader(c: Canvas, ui: Typeface, arabicUi: Boolean) {

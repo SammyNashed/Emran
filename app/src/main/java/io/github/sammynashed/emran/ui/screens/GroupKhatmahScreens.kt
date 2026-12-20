@@ -103,10 +103,10 @@ import io.github.sammynashed.emran.data.khatmah.JuzState
 import io.github.sammynashed.emran.data.khatmah.KhatmahStore
 import io.github.sammynashed.emran.data.khatmah.KhatmahSync
 import io.github.sammynashed.emran.data.khatmah.Member
-import io.github.sammynashed.emran.ui.design.DockTab
+import io.github.sammynashed.emran.ui.design.NavTab
 import io.github.sammynashed.emran.ui.design.GlassButton
 import io.github.sammynashed.emran.ui.design.GlassDialog
-import io.github.sammynashed.emran.ui.design.GlassDock
+import io.github.sammynashed.emran.ui.design.ValleyNavBar
 import io.github.sammynashed.emran.ui.design.GlassIconButton
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.GlassSectionLabel
@@ -178,7 +178,7 @@ private fun inviteMessage(groupName: String, code: String, ar: Boolean) =
 
 /** The text colour that reads on a solid [LocalSky.ink] fill. */
 @Composable
-private fun onInk(): Color = if (LocalSky.current.darkInk >= 0.5f) Color.White else Color(0xFF0E1A2B)
+private fun onInk(): Color = LocalSky.current.onWhite
 
 /* ================================================================ shared pieces */
 
@@ -311,7 +311,7 @@ private fun ProgressRing(done: Int, total: Int, size: Dp, stroke: Dp, label: Tex
             val s = stroke.toPx()
             val arc = Size(this.size.width - s, this.size.height - s)
             drawArc(sky.ink.copy(alpha = 0.14f), 0f, 360f, false, Offset(s / 2, s / 2), arc, style = Stroke(s))
-            if (done > 0) drawArc(sky.ink, -90f, 360f * done / total.coerceAtLeast(1), false, Offset(s / 2, s / 2), arc, style = Stroke(s, cap = StrokeCap.Round))
+            if (done > 0) drawArc(sky.accent, -90f, 360f * done / total.coerceAtLeast(1), false, Offset(s / 2, s / 2), arc, style = Stroke(s, cap = StrokeCap.Round))
         }
         Text("$done", color = sky.ink, fontSize = label, fontWeight = FontWeight.Medium)
     }
@@ -348,7 +348,7 @@ fun GroupKhatmahListScreen(
             if (mine.size == GroupKhatmah.JUZ_COUNT) {
                 val done = mine.count { it >= 0.999f }
                 GlassPanel(Modifier.fillMaxWidth(), cornerRadius = Radius.row) {
-                    ActionRow(Icons.AutoMirrored.Outlined.MenuBook, tr(ar, "My khatmah", "ختمتي"), tr(ar, "$done of 30", "$done من ٣٠"), onOpenMine)
+                    ActionRow(Icons.AutoMirrored.Outlined.MenuBook, tr(ar, "My khatmah", "ختمتي"), tr(ar, "$done of 30", "$done من 30"), onOpenMine)
                 }
                 Spacer(Modifier.height(20.dp))
             }
@@ -528,15 +528,15 @@ fun GroupKhatmahDetailScreen(lang: String, groupId: String, onBack: () -> Unit, 
                 }
             }
 
-            GlassDock(
+            ValleyNavBar(
                 tabs = listOf(
-                    DockTab("0", tr(ar, "Juz", "الأجزاء"), Icons.Outlined.GridView, Icons.Filled.GridView),
-                    DockTab("1", tr(ar, "Friends", "الأصدقاء"), Icons.Outlined.Group, Icons.Filled.Group),
-                    DockTab("2", tr(ar, "Stats", "الإحصائيات"), Icons.Outlined.BarChart, Icons.Filled.BarChart),
+                    NavTab("0", tr(ar, "Juz", "الأجزاء"), Icons.Outlined.GridView),
+                    NavTab("1", tr(ar, "Friends", "الأصدقاء"), Icons.Outlined.Group),
+                    NavTab("2", tr(ar, "Stats", "الإحصائيات"), Icons.Outlined.BarChart),
                 ),
                 selectedKey = tab.toString(),
                 onSelect = { tab = it.toInt() },
-                modifier = Modifier.align(Alignment.BottomCenter).padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                modifier = Modifier.align(Alignment.BottomCenter),
             )
 
             Banner(banner) { banner = null }
@@ -763,8 +763,8 @@ private fun Spine(juz: Int, group: GroupKhatmah, names: Map<String, String>, me:
     val fill: Brush; val border: BorderStroke?; val text: Color
     when {
         h == null -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.16f), sky.ink.copy(alpha = 0.06f))); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.2f)); text = sky.ink }
-        mine && reading -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.3f), sky.ink.copy(alpha = 0.12f))); border = BorderStroke(2.dp, sky.ink); text = sky.ink }
-        mine -> { fill = Brush.verticalGradient(listOf(sky.ink, sky.ink.copy(alpha = 0.82f))); border = null; text = onInk() }
+        mine && reading -> { fill = Brush.verticalGradient(listOf(sky.accent.copy(alpha = 0.26f), sky.accent.copy(alpha = 0.10f))); border = BorderStroke(2.dp, sky.accent); text = sky.ink }
+        mine -> { fill = Brush.verticalGradient(listOf(sky.accent, sky.accent.copy(alpha = 0.84f))); border = null; text = onInk() }
         reading -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.22f), sky.ink.copy(alpha = 0.1f))); border = BorderStroke(1.dp, sky.ink.copy(alpha = 0.35f)); text = sky.ink }
         else -> { fill = Brush.verticalGradient(listOf(sky.ink.copy(alpha = 0.62f), sky.ink.copy(alpha = 0.42f))); border = null; text = onInk() }
     }
@@ -1108,11 +1108,11 @@ private fun MineJuzCard(juz: Int, progress: Float, ar: Boolean, modifier: Modifi
     val soft = if (full) onInk().copy(alpha = 0.75f) else sky.inkSoft
     Box(
         modifier.height(104.dp).clip(RoundedCornerShape(22.dp))
-            .background(if (full) sky.ink else sky.ink.copy(alpha = 0.07f))
-            .then(if (full) Modifier else Modifier.border(if (started) 2.dp else 1.dp, sky.ink.copy(alpha = if (started) 0.85f else 0.14f), RoundedCornerShape(22.dp)))
+            .background(if (full) sky.accent else sky.ink.copy(alpha = 0.07f))
+            .then(if (full) Modifier else Modifier.border(if (started) 2.dp else 1.dp, if (started) sky.accent else sky.ink.copy(alpha = 0.14f), RoundedCornerShape(22.dp)))
             .clickable(onClick = onClick),
     ) {
-        if (started && !full) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(5.dp).background(sky.ink.copy(alpha = 0.6f)))
+        if (started && !full) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(5.dp).background(sky.accent))
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp, vertical = 10.dp)) {
             Text("$juz", color = soft, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

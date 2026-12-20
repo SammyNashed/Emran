@@ -96,7 +96,7 @@ fun rememberQiblaReading(lat: Double, lon: Double): QiblaReading {
             val now = SystemClock.elapsedRealtime()
             badSince = if (bad) (if (badSince == 0L) now else badSince) else 0L
             val calibrate = badSince != 0L && now - badSince > 1000L
-            reading = QiblaReading(turn, facing && !calibrate, calibrate, true, upright)
+            reading = QiblaReading(turn, facing, calibrate, true, upright)
         }
 
         val listener = object : SensorEventListener {
@@ -143,5 +143,7 @@ fun rememberQiblaReading(lat: Double, lon: Double): QiblaReading {
         if (magnetic != null) sm.registerListener(listener, magnetic, SensorManager.SENSOR_DELAY_UI)
         onDispose { sm.unregisterListener(listener) }
     }
+    // Debug: pretend the Qibla is this many degrees to the right.
+    io.github.sammynashed.emran.ui.design.SkyDebug.qiblaTurn?.let { return QiblaReading(it, abs(it) < 3f, false, true, reading.upright) }
     return reading
 }

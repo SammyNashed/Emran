@@ -564,11 +564,11 @@ private fun ListenButton(playing: Boolean, loading: Boolean, ar: Boolean, onClic
         contentAlignment = Alignment.Center,
     ) {
         if (playing && loading) androidx.compose.material3.CircularProgressIndicator(
-            modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = Color(0xFF14161F),
+            modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = sky.onWhite,
         ) else Icon(
             if (playing) Icons.Default.Stop else Icons.Default.PlayArrow,
             contentDescription = if (playing) (if (ar) "إيقاف" else "Stop") else (if (ar) "استمع" else "Listen"),
-            tint = if (playing) Color(0xFF14161F) else sky.ink, modifier = Modifier.size(24.dp),
+            tint = if (playing) sky.onWhite else sky.ink, modifier = Modifier.size(24.dp),
         )
     }
 }
@@ -659,6 +659,6 @@ private fun attachCropped(player: ExoPlayer, view: TextureView) {
     view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> apply(player.videoSize) }
 }
 
-private fun num(n: Int, ar: Boolean) = if (ar) VideoCard.arabicDigits(n) else n.toString()
-private fun mmss(sec: Int, ar: Boolean) = num(sec / 60, ar) + ":" + (if (ar) VideoCard.arabicDigits(sec % 60).padStart(2, '٠') else "%02d".format(sec % 60))
+private fun num(n: Int, ar: Boolean) = n.toString()
+private fun mmss(sec: Int, ar: Boolean) = num(sec / 60, ar) + ":" + "%02d".format(java.util.Locale.US, sec % 60)
 private fun onOff(on: Boolean, ar: Boolean) = if (on) (if (ar) "يظهر" else "Shown") else (if (ar) "مخفي" else "Hidden")

@@ -146,8 +146,8 @@ fun CalendarScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> Unit)
                     )
                 }
                 // Today: the leading calendar's day big, the other one quiet underneath.
-                GlassPanel(Modifier.fillMaxWidth().glassEntrance(0), cornerRadius = Radius.row) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.fillMaxWidth().glassEntrance(0)) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             (if (hijriLead) hToday.get(ChronoField.DAY_OF_MONTH) else today.dayOfMonth).toString(), color = sky.ink, fontSize = 54.sp,
                             fontWeight = FontWeight.ExtraLight, fontFamily = InterFontFamily, bypassNumerals = true, maxLines = 1,
@@ -169,8 +169,8 @@ fun CalendarScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> Unit)
                 ComingUpCard(today, hToday, ar, locale, Modifier.glassEntrance(1))
 
                 // The Hijri month, with the Gregorian day under each number. It takes the height that is left.
-                GlassPanel(Modifier.fillMaxWidth().then(if (big) Modifier else Modifier.weight(1f)).glassEntrance(2), cornerRadius = Radius.row) {
-                    Column((if (big) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                Column(Modifier.fillMaxWidth().then(if (big) Modifier else Modifier.weight(1f)).glassEntrance(2)) {
+                    Column((if (big) Modifier.fillMaxWidth() else Modifier.fillMaxSize()).padding(vertical = 4.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             MonthArrow(true, if (ar) "الشهر السابق" else "Previous month") { monthOffset-- }
                             Box(
@@ -229,8 +229,8 @@ private fun ComingUpCard(today: LocalDate, hToday: HijrahDate, ar: Boolean, loca
         OCCASIONS.filter { !(it.month == 9 && it.day == 1) }
             .map { it to nextOccurrence(today, it.month, it.day) }.sortedBy { it.second }.take(2)
     }
-    GlassPanel(modifier.fillMaxWidth(), cornerRadius = Radius.row) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 8.dp)) {
+    Column(modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(title, color = sky.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
@@ -308,7 +308,7 @@ private fun MonthGrid(first: HijrahDate, today: LocalDate, ar: Boolean, locale: 
                         val isToday = g == today
                         Column(
                             Modifier.weight(1f).fillMaxSize().padding(2.dp).clip(RoundedCornerShape(14.dp))
-                                .background(if (isToday) sky.ink.copy(alpha = 0.20f) else androidx.compose.ui.graphics.Color.Transparent),
+                                .background(if (isToday) sky.accent.copy(alpha = 0.26f) else androidx.compose.ui.graphics.Color.Transparent),
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                         ) {
                             // Line boxes trimmed to the digits, so two stacked numbers fit a short row without being cut.

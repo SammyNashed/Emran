@@ -19,15 +19,17 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 
 import androidx.compose.ui.graphics.graphicsLayer
@@ -36,7 +38,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.toSize
 import androidx.core.view.WindowCompat
 import io.github.sammynashed.emran.ui.viewmodel.PrayerViewModel
 import kotlinx.coroutines.delay
@@ -49,7 +50,6 @@ import java.time.LocalTime
  * the sun. Visual only; nothing here touches prayer times or alarms.
  *
  *   adb shell am start -n <pkg>/.MainActivityAliasDefault --ei SKY_DEBUG_MIN 1080
- *   adb shell am start ... --es GLASS_TIER FLAT        (FLAT | BLUR | LENS)
  */
 object SkyDebug {
     /** Minute of the day (0 until 1440, fractional so a slow timelapse glides) to show instead of the real time, or null. */
@@ -73,8 +73,8 @@ object SkyDebug {
     /** Debug: show this entry of the daily-ayah list instead of today's. */
     var ayahIndex by mutableStateOf<Int?>(null)
 
-    /** Force a glass tier to check the fallbacks, or null for the device's own. */
-    var glassTier by mutableStateOf<GlassTier?>(null)
+    /** Debug: the Qibla this many degrees to the right, or null for the real compass: adb ... --ef QIBLA_TURN 38 (999 clears) */
+    var qiblaTurn by mutableStateOf<Float?>(null)
 
     /** Show the UI in "ar" or "en" without touching the saved language, or null. */
     var language by mutableStateOf<String?>(null)
@@ -91,7 +91,8 @@ object SkyDebug {
 private val launchOffset: Double = kotlin.random.Random.nextDouble(0.0, 120.0)
 
 @Composable
-fun rememberSkyClock(animate: Boolean = true): State<Float> {
+fun rememberSkyClock(animate: Boolean = true, slow: Boolean = false): State<Float> {
+    val rest by androidx.compose.runtime.rememberUpdatedState(if (slow) 85L else 33L)
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val time = remember { mutableFloatStateOf(0f) }
@@ -110,9 +111,9 @@ fun rememberSkyClock(animate: Boolean = true): State<Float> {
                     val speed = SkyDebug.clockSpeed
                     elapsed += (n - prev) / 1_000_000_000.0 * speed
                     prev = n
-                    // 20 fps: stars still twinkle smoothly, a third less work. A promo timelapse
+                    // About 24 a second, as in film: enough for wind, birds and clouds, a fifth of a 120 Hz screen's work. A promo timelapse
                     // (speed > 1) draws every frame, because a recording shows every dropped one.
-                    if (speed > 1f || n - last >= 50_000_000L) {
+                    if (speed > 1f || n - last >= 20_000_000L) {
                         last = n
                         // Seconds since the sky started (plus a per-launch offset), NOT the phone's uptime:
                         // the cloud shader adds this to its noise coordinates, and a number in the tens of
@@ -120,6 +121,8 @@ fun rememberSkyClock(animate: Boolean = true): State<Float> {
                         time.floatValue = (launchOffset + elapsed).toFloat()
                     }
                 }
+                // Sleep until the next one is due, rather than waking for every refresh of a 120 Hz screen.
+                if (SkyDebug.clockSpeed <= 1f) delay(rest)
             }
         }
     }
@@ -127,20 +130,23 @@ fun rememberSkyClock(animate: Boolean = true): State<Float> {
 }
 
 /**
- * Puts the sky behind everything inside it.
+ * Puts the living valley behind everything inside it.
  *
- * It reads today's and tomorrow's prayer times from the ViewModel, so a change of
- * city, method or Fine-Tune offset moves the sky with it, and re-reads the clock
- * every 20 seconds (the sky moves slowly; this is plenty).
+ * It reads today's and tomorrow's prayer times from the ViewModel, so a change of city, method or Fine-Tune offset
+ * moves the light with it, and re-reads the clock every 20 seconds. [scene] is where the camera looks; changing it
+ * glides there.
  */
 @Composable
 fun SkyHost(
     viewModel: PrayerViewModel,
     modifier: Modifier = Modifier,
-    /** False on screens not redesigned yet: they keep their own background and bar style. */
+    /** False on the mushaf page, which keeps its own paper and bar style. */
     showSky: Boolean = true,
     /** Status/gesture-bar icon style to use when the sky is not showing. */
     fallbackLightBars: Boolean = false,
+    scene: ValleyScene = ValleyScene.Today,
+    /** Show this minute of the day instead of now (setup walks through a day), or null for the real light. */
+    minute: Float? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val pTimes by viewModel.prayerTimes.collectAsState()
@@ -151,22 +157,34 @@ fun SkyHost(
             tick = System.currentTimeMillis()
         }
     }
-
     val debugMinute = SkyDebug.minuteOfDay
-    val target = remember(tick / 20_000, pTimes, debugMinute) {
+    val shownMinute = minute?.let { (it * 4).toInt() / 4f }
+    val target = remember(tick / 20_000, pTimes, debugMinute, shownMinute) {
         val zoneNow = LocalDateTime.now(pTimes.zone)
         val day = LocalDate.now(pTimes.zone)
-        val now = SkyDebug.timeOfDay()?.let { LocalDateTime.of(day, it) } ?: zoneNow
+        val now = (SkyDebug.timeOfDay() ?: shownMinute?.let { LocalTime.ofSecondOfDay((it * 60).toLong()) })?.let { LocalDateTime.of(day, it) } ?: zoneNow
         SkyEngine.compute(now, viewModel.prayerTimesOn(day), viewModel.prayerTimesOn(day.plusDays(1)))
     }
-    // The ink flips between white and navy once in a while (see SkyEngine); fade it so text,
-    // glass and dialogs change together over a moment instead of snapping.
-    val inkFade by androidx.compose.animation.core.animateFloatAsState(
-        target.darkInk, androidx.compose.animation.core.tween(900), label = "ink",
-    )
-    val sky = if (inkFade == target.darkInk) target else target.copy(darkInk = inkFade)
+    SkyStage(target, modifier, showSky, fallbackLightBars, scene, content)
+}
 
-    // Status-bar and gesture-bar icons must stay readable on a bright sky.
+/** [SkyHost] without the clock and the prayer times: draws the given light. */
+@Composable
+fun SkyStage(
+    target: SkyState,
+    modifier: Modifier = Modifier,
+    showSky: Boolean = true,
+    fallbackLightBars: Boolean = false,
+    scene: ValleyScene = ValleyScene.Today,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    // Ink is white or navy and changes in one step: fading it would redraw every word on the screen, every frame.
+    // Where the veil is up (inner pages) the header is on dark too, so it is simply white.
+    val ink = if (scene.veil > 0.5f) 0f else target.darkInk
+    val open = remember(target, ink) { if (ink == target.darkInk) target else target.copy(darkInk = ink) }
+    val ground = remember(target) { if (target.darkInk == 0f) target else target.copy(darkInk = 0f) }
+
+    // Status-bar icons must stay readable on a bright sky; the gesture bar always lies on the dark ground.
     val view = LocalView.current
     val activity = LocalContext.current as? Activity
     val paperScreens = PaperBars.requests // read here so a paper screen opening or closing recomposes this
@@ -174,75 +192,100 @@ fun SkyHost(
     SideEffect {
         val window = activity?.window ?: return@SideEffect
         val controller = WindowCompat.getInsetsController(window, view)
-        val light = if (paperScreens > 0) paperDarkIcons else if (showSky) sky.darkInk > 0.5f else fallbackLightBars
-        controller.isAppearanceLightStatusBars = light
-        controller.isAppearanceLightNavigationBars = light
+        controller.isAppearanceLightStatusBars = if (paperScreens > 0) paperDarkIcons else if (showSky) ink > 0.5f else fallbackLightBars
+        controller.isAppearanceLightNavigationBars = if (paperScreens > 0) paperDarkIcons else if (showSky) false else fallbackLightBars
     }
 
     SkySettings.ensureLoaded(LocalContext.current)
-    var size by remember { mutableStateOf(Size.Zero) }
-    val clock = rememberSkyClock(animate = showSky)
-    val appContext = LocalContext.current.applicationContext
-    val painter = remember { SkyPainter(appContext) }
+    val clock = rememberSkyClock(animate = showSky, slow = scene.veil > 0.5f)
+    val mirrored = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+    val camera = animatedScene(scene)
+    val painter = remember { ValleyPainter() }
     val layer = rememberGraphicsLayer()
-    // The cloud texture refreshes ~12 times a second; stars and specks (cheap, and they need to look smooth) at 30.
-    val slowClock = remember(clock) {
-        derivedStateOf {
-            if (SkyDebug.clockSpeed > 1f) clock.value   // timelapse recording: every frame
-            else kotlin.math.floor(clock.value * SKY_TEXTURE_FPS) / SKY_TEXTURE_FPS
+    // A real change of light (setup moving through its day) glides there. It lives in the drawing alone, so nothing
+    // on the screen is laid out again for it; the small steps of an ordinary day are simply taken.
+    val light = remember { LightBlend(target) }
+    LaunchedEffect(target) {
+        if (SkyDebug.clockSpeed > 1f || light.near(target)) light.jump(target)
+        else { light.aim(target); light.t.animateTo(1f, androidx.compose.animation.core.tween(900)) }
+    }
+    val recorded = remember { object { var size = IntSize.Zero; var sky: SkyState? = null; var scene: ValleyScene? = null; var calm = false; var mirrored = false } }
+
+    // The hills are painted off the main thread whenever the light has visibly moved on, then faded in over the last ones.
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    val plates = remember { mutableStateOf<ValleyPlates?>(null) }
+    val before = remember { mutableStateOf<ValleyPlates?>(null) }
+    val fade = remember { androidx.compose.animation.core.Animatable(0f) }
+    val wanted by androidx.compose.runtime.rememberUpdatedState(ValleyWanted(target, size, scene.unit, mirrored, showSky))
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { wanted }.collect { w ->
+            if (!w.show || w.size.width == 0 || w.size.height == 0) return@collect
+            val have = plates.value
+            if (have != null && have.fits(w)) return@collect
+            val next = withContext(Dispatchers.Default) { runCatching { ValleyPlates(w.sky, w.size.width, w.size.height, w.unit, w.mirrored) }.getOrNull() } ?: return@collect
+            before.value = have
+            fade.snapTo(0f)
+            plates.value = next
+            if (SkyDebug.clockSpeed > 1f) fade.snapTo(1f)
+            else fade.animateTo(1f, androidx.compose.animation.core.tween(if (have == null) 160 else 380))
+            before.value = null
         }
     }
-    val glassClock = remember(clock) {
-        derivedStateOf {
-            if (SkyDebug.clockSpeed > 1f) clock.value   // timelapse recording: every frame
-            else kotlin.math.floor(clock.value * SKY_GLASS_FPS) / SKY_GLASS_FPS
-        }
-    }
-    val recorded = remember { object { var time = -1f; var size = IntSize.Zero; var sky: SkyState? = null; var calm = false } }
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onSizeChanged { size = it.toSize() },
-    ) {
-        // The sky lives in its OWN layer. Painted on the root instead, every tick would
-        // re-record the whole screen (all the text, rows and icons above it); in its own
-        // layer a tick redraws the sky and nothing else.
-        Box(
-            Modifier
-                .matchParentSize()
-                .graphicsLayer { clip = false }
-            .drawBehind {
-                if (showSky && this.size.width > 0f && this.size.height > 0f) {
-                    // One small render of the sky per tick; the window and every glass pane
-                    // scale up the same texture, so the cloud shader runs once, not eight times.
-                    val small = IntSize(
-                        (this.size.width / SKY_DOWNSCALE).toInt().coerceAtLeast(1),
-                        (this.size.height / SKY_DOWNSCALE).toInt().coerceAtLeast(1),
-                    )
-                    val t = slowClock.value
-                    // Re-render the cloud texture only when its clock moved on (or the size/sky changed);
-                    // the recorded layer is kept between ticks.
-                    if (t != recorded.time || small != recorded.size || sky != recorded.sky || SkySettings.calm != recorded.calm) {
-                        recorded.time = t; recorded.size = small; recorded.sky = sky; recorded.calm = SkySettings.calm
-                        layer.record(this, layoutDirection, small) {
-                            painter.paint(this, sky, Size(small.width.toFloat(), small.height.toFloat()), t)
-                        }
-                    }
-                    layer.scaleX = this.size.width / small.width
-                    layer.scaleY = this.size.height / small.height
-                    layer.pivotOffset = Offset.Zero
+
+    val paint: DrawScope.() -> Unit = {
+        if (this.size.width > 0f && this.size.height > 0f) {
+            val s = IntSize(this.size.width.toInt(), this.size.height.toInt())
+            val sc = camera()
+            val now = light.now()
+            // Gradient and sunlight. At rest they are one finished picture, drawn again only when something changes;
+            // while the camera or the light is moving they are painted straight on, since keeping a picture that is
+            // out of date by the next frame would cost every pixel twice.
+            if (light.t.value < 1f || sc != scene) {
+                recorded.sky = null
+                painter.sky(this, now, sc, mirrored)
+            } else {
+                if (s != recorded.size || now != recorded.sky || sc != recorded.scene || SkySettings.calm != recorded.calm || mirrored != recorded.mirrored) {
+                    recorded.size = s; recorded.sky = now; recorded.scene = sc; recorded.calm = SkySettings.calm; recorded.mirrored = mirrored
                     layer.compositingStrategy = CompositingStrategy.Offscreen
-                    drawSkyTexture(layer, sky, this.size, clock.value)
+                    layer.record(this, layoutDirection, s) { painter.sky(this, now, sc, mirrored) }
                 }
-            },
-        )
-        CompositionLocalProvider(
-            LocalSky provides sky, LocalSkySize provides size, LocalSkyTime provides clock, LocalSkySlowTime provides slowClock, LocalSkyGlassTime provides glassClock,
-            LocalSkyLayer provides layer,
-        ) {
-            content()
+                drawLayer(layer)
+            }
+            painter.draw(this, now, sc, mirrored, clock.value, plates.value, fade.value, before.value)
         }
     }
+    val currentPaint = androidx.compose.runtime.rememberUpdatedState(paint)
+    val stablePaint = remember<DrawScope.() -> Unit> { { currentPaint.value(this) } }
+
+    Box(modifier = modifier.fillMaxSize().onSizeChanged { size = it }) {
+        // The valley lives in its OWN layer: a tick redraws it and nothing above it.
+        Box(Modifier.matchParentSize().graphicsLayer { clip = true }.drawBehind { if (showSky) stablePaint() })
+        CompositionLocalProvider(LocalSky provides ground, LocalOpenSky provides open, LocalValleyPaint provides stablePaint) { content() }
+    }
+}
+
+/** The light on its way from one state to another; read only while drawing. */
+private class LightBlend(first: SkyState) {
+    private var from by mutableStateOf(first)
+    private var to by mutableStateOf(first)
+    val t = androidx.compose.animation.core.Animatable(1f)
+
+    fun now(): SkyState = t.value.let { if (it >= 1f) to else lerpSky(from, to, it) }
+    suspend fun aim(target: SkyState) { from = now(); to = target; t.snapTo(0f) }
+    suspend fun jump(target: SkyState) { to = target; t.snapTo(1f) }
+    fun near(b: SkyState): Boolean {
+        fun d(x: Color, y: Color) = kotlin.math.abs(x.red - y.red) + kotlin.math.abs(x.green - y.green) + kotlin.math.abs(x.blue - y.blue)
+        return now().let { a -> d(a.top, b.top) + d(a.low, b.low) + d(a.ground, b.ground) < 0.06f }
+    }
+}
+
+private data class ValleyWanted(val sky: SkyState, val size: IntSize, val unit: Float, val mirrored: Boolean, val show: Boolean)
+
+/** Whether these hills can stay for [w]: same window and zoom, and a light too close to theirs to tell apart. */
+private fun ValleyPlates.fits(w: ValleyWanted): Boolean {
+    if (this.w != w.size.width || this.h != w.size.height || unit != w.unit || mirrored != w.mirrored) return false
+    fun near(a: Color, b: Color) = kotlin.math.abs(a.red - b.red) + kotlin.math.abs(a.green - b.green) + kotlin.math.abs(a.blue - b.blue) < 0.018f
+    return near(sky.far, w.sky.far) && near(sky.ground, w.sky.ground) && near(sky.glow, w.sky.glow) && kotlin.math.abs(sky.sunGlow - w.sky.sunGlow) < 0.04f
 }
 
 /**

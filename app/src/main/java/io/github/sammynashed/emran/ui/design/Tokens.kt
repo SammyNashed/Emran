@@ -16,18 +16,18 @@ object Space {
     val xxl = 32.dp
 
     /** Side margin of every full-width screen. */
-    val screen = 20.dp
+    val screen = 24.dp
 }
 
 object Radius {
     /** Big panels and sheets. */
-    val panel = 32.dp
+    val panel = 24.dp
 
     /** Rows and cards. */
-    val row = 26.dp
+    val row = 18.dp
 
     /** Small controls (bells, chips). */
-    val control = 18.dp
+    val control = 14.dp
 }
 
 /** Smallest touch target; key actions use [Target.key]. Elder-friendly by rule. */

@@ -525,7 +525,7 @@ fun AdhkarListItem(
     val haptic = LocalHapticFeedback.current
     val ar = lang == "ar"
     // A scrolling list: tint and rim, no lens.
-    GlassPanel(
+    Column(
         modifier = modifier
             .fillMaxWidth()
             .combinedClickable(
@@ -534,18 +534,14 @@ fun AdhkarListItem(
                 onClick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onClick() },
                 onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onLongClick() },
             ),
-        cornerRadius = Radius.row,
-        lens = false,
     ) {
-        Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 6.dp, top = 6.dp, bottom = 16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp, bottom = 16.dp)) {
             // Every dhikr states its count ("1×" included), next to the same bookmark / copy /
             // share buttons the hadith cards have.
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     "${item.reps}×",
-                    color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clip(RoundedCornerShape(999.dp)).background(sky.ink.copy(alpha = 0.12f))
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    color = sky.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold,
                 )
                 Spacer(Modifier.weight(1f))
                 if (selected == null) {
@@ -566,8 +562,8 @@ fun AdhkarListItem(
                 Text(
                     text = if (ar) item.textAr else item.textEn,
                     color = sky.ink,
-                    fontSize = if (ar) 20.sp else 16.sp,
-                    lineHeight = if (ar) 34.sp else 24.sp,
+                    fontSize = if (ar) 21.sp else 17.sp,
+                    lineHeight = if (ar) 36.sp else 26.sp,
                     fontFamily = if (ar) HafsFontFamily else null,
                     maxLines = 4,
                     overflow = TextOverflow.Ellipsis,
@@ -575,9 +571,10 @@ fun AdhkarListItem(
                 )
                 item.sourceFor(lang)?.takeIf { it.isNotBlank() }?.let { source ->
                     Spacer(Modifier.height(10.dp))
-                    Text(source, color = sky.inkSoft, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, bypassNumerals = ar)
+                    Text(source, color = sky.inkSoft, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, bypassNumerals = ar)
                 }
             }
         }
+        io.github.sammynashed.emran.ui.design.GlassDivider()
     }
 }

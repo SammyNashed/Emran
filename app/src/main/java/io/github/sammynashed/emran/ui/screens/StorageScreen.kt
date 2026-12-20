@@ -107,7 +107,7 @@ fun StorageScreen(lang: String, onBack: () -> Unit) {
                     color = sky.inkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                 )
 
-                GlassSectionLabel(if (ar) "نزّلتَه" else "DOWNLOADED")
+                GlassSectionLabel(if (ar) "نزّلتَه" else "Downloaded")
                 if (installed.isEmpty()) {
                     Text(if (ar) "لا شيء بعد." else "Nothing yet.", color = sky.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(6.dp))
                 } else GlassGroup {
@@ -122,7 +122,7 @@ fun StorageScreen(lang: String, onBack: () -> Unit) {
                 }
 
                 if (available.isNotEmpty()) {
-                    GlassSectionLabel(if (ar) "متاح للتنزيل" else "AVAILABLE TO DOWNLOAD")
+                    GlassSectionLabel(if (ar) "متاح للتنزيل" else "Available to download")
                     GlassGroup {
                         available.forEachIndexed { i, d ->
                             if (i > 0) GlassDivider()

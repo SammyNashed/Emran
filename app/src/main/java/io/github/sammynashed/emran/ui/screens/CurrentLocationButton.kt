@@ -162,9 +162,6 @@ fun CurrentLocationButton(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(sky.ink.copy(alpha = 0.12f))
-                .border(1.dp, sky.ink.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
                 .clickable(enabled = !busy) {
                     if (hasLocationPermission(context)) {
                         resolve()
@@ -177,24 +174,24 @@ fun CurrentLocationButton(
                         )
                     }
                 }
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .heightIn(min = 60.dp).padding(horizontal = 4.dp, vertical = 8.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 if (busy) {
                     CircularProgressIndicator(
                         color = sky.ink,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 } else {
                     Icon(
                         imageVector = Icons.Default.MyLocation,
                         contentDescription = null,
                         tint = sky.ink,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Column {
@@ -206,8 +203,7 @@ fun CurrentLocationButton(
                             else -> "Use my current location"
                         },
                         color = sky.ink,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
+                        fontSize = 18.sp
                     )
                     Text(
                         text = if (lang == "ar") {
@@ -216,8 +212,8 @@ fun CurrentLocationButton(
                             "Stays on your device, sent nowhere. Asked once only."
                         },
                         color = sky.inkSoft,
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
                     )
                 }
             }
@@ -232,8 +228,8 @@ fun CurrentLocationButton(
                     "Location is switched off on this device. Turn it on and Emran will carry on by itself."
                 },
                 color = sky.inkSoft,
-                fontSize = 11.sp,
-                lineHeight = 15.sp,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Box(
@@ -248,14 +244,13 @@ fun CurrentLocationButton(
                             ),
                         )
                     }
-                    .padding(vertical = 10.dp),
+                    .padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = if (lang == "ar") "تشغيل خدمة الموقع" else "Turn on location",
                     color = sky.ink,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp,
                 )
             }
         }

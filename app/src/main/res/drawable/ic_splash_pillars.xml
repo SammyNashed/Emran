@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The five pillars alone, for the launch screen; SplashScreen.kt draws the same ones at the same size and takes over. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="288dp" android:height="288dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:pathData="M 31,73 L 31,54 A 3,3 0 0 1 37,54 L 37,73 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="51" android:endX="54" android:endY="73">
+                <item android:color="#8FC0BA" android:offset="0.0" />
+                <item android:color="#F6DC9C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 41,73 L 41,46 A 3,3 0 0 1 47,46 L 47,73 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="43" android:endX="54" android:endY="73">
+                <item android:color="#8FC0BA" android:offset="0.0" />
+                <item android:color="#F6DC9C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 51,73 L 51,38 A 3,3 0 0 1 57,38 L 57,73 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="35" android:endX="54" android:endY="73">
+                <item android:color="#8FC0BA" android:offset="0.0" />
+                <item android:color="#F6DC9C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 61,73 L 61,46 A 3,3 0 0 1 67,46 L 67,73 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="43" android:endX="54" android:endY="73">
+                <item android:color="#8FC0BA" android:offset="0.0" />
+                <item android:color="#F6DC9C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M 71,73 L 71,54 A 3,3 0 0 1 77,54 L 77,73 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="51" android:endX="54" android:endY="73">
+                <item android:color="#8FC0BA" android:offset="0.0" />
+                <item android:color="#F6DC9C" android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

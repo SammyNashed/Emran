@@ -110,11 +110,7 @@ fun Modifier.glassEntrance(index: Int): Modifier = composed {
     }
 }
 
-/**
- * A full-width glass row: icon, title (and optional subtitle), chevron.
- * The workhorse of the redesign: one idea per row, a 72 dp touch target.
- * Under a finger it gives (spring scale) and brightens, like glass catching more light.
- */
+/** A plain list row: icon, title (and an optional quieter line), chevron. A 64 dp target; lists put hairlines between them. */
 @Composable
 fun GlassRow(
     title: String,
@@ -126,323 +122,85 @@ fun GlassRow(
     enterIndex: Int? = null,
 ) {
     val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val (source, scale) = rememberPress()
-    val pressed by source.collectIsPressedAsState()
-    val glow by animateFloatAsState(
-        targetValue = if (pressed) 1.9f else 1f,
-        animationSpec = spring(dampingRatio = 0.8f, stiffness = 420f),
-        label = "glow",
-    )
-    GlassPanel(
-        modifier = modifier
+    Row(
+        modifier
             .then(if (enterIndex != null) Modifier.glassEntrance(enterIndex) else Modifier)
             .fillMaxWidth()
+            .pressRow(onClick)
+            .heightIn(min = 64.dp)
+            .padding(horizontal = RowInset, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, contentDescription = null, tint = sky.ink, modifier = Modifier.size(24.dp))
+        Spacer(Modifier.width(18.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = sky.ink, fontSize = 18.sp)
+            if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = sky.inkSoft, modifier = Modifier.size(22.dp))
+    }
+}
+
+/** Rows reach almost to the page's own margin, so their text lines up with the title above them. */
+internal val RowInset = 4.dp
+
+/** Tap feedback for a row with no box around it: a soft wash that comes and goes under the finger. */
+fun Modifier.pressRow(onClick: (() -> Unit)?, corner: androidx.compose.ui.unit.Dp = 14.dp): Modifier = composed {
+    val ink = LocalSky.current.ink
+    val haptic = LocalHapticFeedback.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val wash by animateFloatAsState(if (pressed) 0.10f else 0f, tween(if (pressed) 60 else 220), label = "wash")
+    this.clip(RoundedCornerShape(corner))
+        .drawBehind { if (wash > 0f) drawRect(ink.copy(alpha = wash)) }
+        .then(
+            if (onClick != null) Modifier.clickable(interactionSource = source, indication = null) {
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onClick()
+            } else Modifier,
+        )
+}
+
+/** The one button a page is about: solid white with the ground's colour as ink. */
+@Composable
+fun PrimaryButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    val sky = LocalSky.current
+    val haptic = LocalHapticFeedback.current
+    val (source, scale) = rememberPress()
+    Row(
+        modifier
             .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(50))
+            .background(Color.White)
             .clickable(interactionSource = source, indication = null) {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                 onClick()
-            },
-        cornerRadius = Radius.row,
-        tint = glow,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 68.dp)
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = sky.ink, modifier = Modifier.size(26.dp))
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, color = sky.ink, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 13.sp)
             }
-            Icon(
-                Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = sky.inkSoft,
-                modifier = Modifier.size(24.dp),
-            )
+            .heightIn(min = 52.dp)
+            .padding(horizontal = 24.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, tint = sky.onWhite, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.width(10.dp))
         }
+        Text(label, color = sky.onWhite, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
-class DockTab(
-    val key: String,
-    val label: String,
-    val icon: ImageVector,
-    val selectedIcon: ImageVector,
-    /** Test tag and tour target stay attached to the tab, exactly as before. */
-    val modifier: Modifier = Modifier,
-)
-
-/**
- * The floating dock, with a liquid-glass lens for the selected tab.
- *
- * The lens is a second pane of glass that sits over the tabs. It
- *  - slides between tabs on a soft spring and overshoots a little,
- *  - stretches along its direction of travel and squashes across it, by how fast it moves,
- *  - lifts (grows, brightens) the moment a finger touches the dock,
- *  - follows the finger when dragged, and settles on the nearest tab when let go,
- *  - magnifies whatever is under it: the tabs are drawn twice, and the copy inside the
- *    lens is bigger and in full ink, so icons swell as the lens passes over them,
- *  - bends and blurs the sky behind it, as the panes do.
- */
-@Composable
-fun GlassDock(
-    tabs: List<DockTab>,
-    selectedKey: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    // Geometry is plain left-to-right; in Arabic the first tab simply sits on the right.
-    val visual = if (rtl) tabs.reversed() else tabs
-    val n = visual.size
-    val selIndex = visual.indexOfFirst { it.key == selectedKey }.coerceAtLeast(0)
-
-    val padPx = with(density) { 6.dp.toPx() }
-    var dockW by remember { mutableFloatStateOf(0f) }
-    var dockH by remember { mutableFloatStateOf(0f) }
-    var dockOrigin by remember { mutableStateOf(Offset.Zero) }
-    val tabW = if (dockW > 0f) (dockW - 2 * padPx) / n else 0f
-
-    val pillX = remember { Animatable(0f) }      // left edge of the lens in the dock, px
-    val lift = remember { Animatable(0f) }       // 0 resting .. 1 finger down
-    val fingerSpeed = remember { Animatable(0f) } // px/s while dragging
-    var dragging by remember { mutableStateOf(false) }
-    var placed by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-
-    LaunchedEffect(selIndex, tabW) {
-        if (tabW <= 0f || dragging) return@LaunchedEffect
-        val target = padPx + selIndex * tabW
-        if (!placed) { pillX.snapTo(target); placed = true }
-        else pillX.animateTo(target, spring(dampingRatio = 0.78f, stiffness = 48f))
-    }
-
-    val currentSel by rememberUpdatedState(selIndex)
-    val currentSelect by rememberUpdatedState(onSelect)
-    val currentTabW by rememberUpdatedState(tabW)
-    // The tap handler below lives across recompositions: it must read the CURRENT tab order, or after a
-    // language switch (Arabic lists tabs right to left) a tap on Home would select the old slot's tab.
-    val currentVisual by rememberUpdatedState(visual)
-
-    GlassPanel(
-        modifier = modifier
-            .fillMaxWidth()
-            .height((72 * (density.fontScale / 1.15f).coerceIn(1f, 1.35f)).dp)
-            .testTag("app_bottom_nav")
-            .onGloballyPositioned { dockOrigin = it.positionInRoot() }
-            .onSizeChanged { dockW = it.width.toFloat(); dockH = it.height.toFloat() }
-            .pointerInput(n) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val tw = currentTabW
-                    if (tw <= 0f) return@awaitEachGesture
-                    scope.launch { lift.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 220f)) }
-                    var lastX = down.position.x
-                    var lastT = down.uptimeMillis
-                    var moved = false
-                    var fingerX = down.position.x
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val ch = event.changes.firstOrNull { it.id == down.id } ?: break
-                        fingerX = ch.position.x
-                        if (!ch.pressed) break
-                        if (!moved && abs(fingerX - down.position.x) > viewConfiguration.touchSlop) {
-                            moved = true; dragging = true
-                        }
-                        if (moved) {
-                            val dt = ((ch.uptimeMillis - lastT).coerceAtLeast(1L)) / 1000f
-                            val v = abs(fingerX - lastX) / dt
-                            lastX = fingerX; lastT = ch.uptimeMillis
-                            ch.consume()
-                            scope.launch {
-                                pillX.snapTo((fingerX - tw / 2f).coerceIn(padPx, padPx + (n - 1) * tw))
-                                fingerSpeed.snapTo(v)
-                                fingerSpeed.animateTo(0f, tween(220))
-                            }
-                        }
-                    }
-                    dragging = false
-                    val idx = ((fingerX - padPx) / tw).toInt().coerceIn(0, n - 1)
-                    scope.launch { lift.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 300f)) }
-                    scope.launch { pillX.animateTo(padPx + idx * tw, spring(dampingRatio = 0.78f, stiffness = 48f)) }
-                    if (idx != currentSel) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        currentSelect(currentVisual[idx].key)
-                    }
-                }
-            },
-        cornerRadius = 36.dp,
-    ) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-          // A Box made INSIDE the Ltr provider, so its children start at the left even in Arabic
-          // (a Box made outside would place the lens from the right edge, off the dock).
-          Box(Modifier.fillMaxSize()) {
-            // The tabs as they rest: soft ink, outline icons.
-            DockRow(visual, selIndex, magnified = false, sky = sky, onSelect = onSelect, interactive = true)
-
-            if (tabW > 0f) {
-                val tabWDp = with(density) { tabW.toDp() }
-                val dockWDp = with(density) { dockW.toDp() }
-                val innerH = 60.dp
-                GlassPanel(
-                    modifier = Modifier
-                        .offset(y = 6.dp)
-                        .size(tabWDp, innerH)
-                        .graphicsLayer {
-                            translationX = pillX.value
-                            // Liquid: stretch along the way it is moving, squash across it.
-                            val speed = maxOf(abs(pillX.velocity), fingerSpeed.value)
-                            val stretch = (speed / 5200f).coerceAtMost(0.24f)
-                            val l = lift.value
-                            val grow = 1f + 0.13f * l
-                            scaleX = (1f + stretch) * grow
-                            scaleY = (1f - stretch * 0.45f) * grow
-                        },
-                    cornerRadius = 30.dp,
-                    tint = 1.35f,
-                    skyOrigin = { dockOrigin + Offset(pillX.value, with(density) { 6.dp.toPx() }) },
-                ) {
-                    // The same tabs again, inside the lens: full ink, selected icons, magnified.
-                    Box(
-                        Modifier
-                            .wrapContentSize(Alignment.TopStart, unbounded = true)
-                            .size(dockWDp, innerH)
-                            .graphicsLayer {
-                                translationX = -pillX.value
-                                // Keep icons undistorted when the lens itself stretches.
-                                val speed = maxOf(abs(pillX.velocity), fingerSpeed.value)
-                                val stretch = (speed / 5200f).coerceAtMost(0.24f)
-                                val mag = 1.05f + 0.06f * lift.value
-                                scaleX = mag / (1f + stretch)
-                                scaleY = mag / (1f - stretch * 0.45f)
-                                transformOrigin = TransformOrigin(
-                                    ((pillX.value + tabW / 2f) / dockW).coerceIn(0f, 1f), 0.5f,
-                                )
-                            },
-                    ) {
-                        DockRow(visual, selIndex, magnified = true, sky = sky, onSelect = {}, interactive = false)
-                    }
-                    // Light pooling in the lens while it is held.
-                    Box(
-                        Modifier.matchParentSize().drawBehind {
-                            val l = lift.value
-                            if (l > 0.01f) drawRect(Color.White.copy(alpha = 0.16f * l))
-                        },
-                    )
-                }
-            }
-          }
-        }
-    }
-}
-
-/** One row of tabs. Drawn twice by [GlassDock]: at rest, and magnified inside the lens. */
-@Composable
-private fun DockRow(
-    tabs: List<DockTab>,
-    selIndex: Int,
-    magnified: Boolean,
-    sky: SkyState,
-    onSelect: (String) -> Unit,
-    interactive: Boolean,
-) {
-    val glassTint = LocalGlassTint.current
-    Row(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 6.dp, vertical = if (magnified) 0.dp else 6.dp),
-    ) {
-        tabs.forEachIndexed { i, tab ->
-            val selected = i == selIndex
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .then(
-                        if (interactive) Modifier
-                            .semantics(mergeDescendants = true) {
-                                this.selected = selected
-                                role = Role.Tab
-                                onClick { onSelect(tab.key); true }
-                            }
-                            .then(tab.modifier)
-                        else Modifier,
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                val tint = if (magnified) (glassTint?.ink ?: sky.ink) else (glassTint?.inkSoft ?: sky.inkSoft)
-                Icon(
-                    if (magnified) tab.selectedIcon else tab.icon,
-                    contentDescription = if (interactive) tab.label else null,
-                    tint = tint,
-                    modifier = Modifier.size(26.dp),
-                )
-                Text(
-                    tab.label,
-                    color = tint,
-                    // The dock is a fixed-height bar: its labels grow with the user's font only up to 1.2x.
-                    fontSize = (11f * minOf(LocalDensity.current.fontScale, 1.2f) / LocalDensity.current.fontScale).sp,
-                    lineHeight = (14f * minOf(LocalDensity.current.fontScale, 1.2f) / LocalDensity.current.fontScale).sp,
-                    maxLines = 1,
-                    fontWeight = if (magnified) FontWeight.SemiBold else FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-/** A round glass back button. */
+/** Back: just the arrow, with a full-size target around it. */
 @Composable
 fun GlassBackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val (source, scale) = rememberPress()
-    GlassPanel(
-        modifier = modifier
-            .size(Target.min)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = source, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onBack()
-            },
-        cornerRadius = Target.min / 2,
-    ) {
-        Icon(
-            Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = null,
-            tint = sky.ink,
-            modifier = Modifier.size(24.dp).align(Alignment.Center),
-        )
-    }
+    val ar = io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar"
+    GlassIconButton(Icons.AutoMirrored.Filled.ArrowBack, if (ar) "رجوع" else "Back", onBack, modifier)
 }
 
-/** A round glass button holding one icon: header actions (search, saved, share). */
+/** One icon you can press: header actions (search, saved, share). */
 @Composable
 fun GlassIconButton(icon: ImageVector, contentDescription: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val (source, scale) = rememberPress()
-    GlassPanel(
-        modifier = modifier
-            .size(Target.min)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .clickable(interactionSource = source, indication = null) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                onClick()
-            },
-        cornerRadius = Target.min / 2,
-    ) {
-        Icon(icon, contentDescription = contentDescription, tint = sky.ink, modifier = Modifier.size(22.dp).align(Alignment.Center))
+    Box(modifier.size(Target.min).pressRow(onClick, corner = Target.min / 2), contentAlignment = Alignment.Center) {
+        Icon(icon, contentDescription = contentDescription, tint = LocalSky.current.ink, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -463,45 +221,40 @@ fun ScreenHeader(
         modifier = modifier.fillMaxWidth().padding(top = Space.sm, bottom = Space.lg),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GlassBackButton(onBack)
-        Spacer(Modifier.width(Space.lg))
+        // The arrow itself lines up with the page's margin; its target reaches past it.
+        GlassBackButton(onBack, Modifier.offset(x = (-12).dp))
         Column(Modifier.weight(1f)) {
             Text(
-                title, color = sky.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium,
-                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                title, color = sky.ink, fontSize = 27.sp, lineHeight = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 42.sp else 35.sp, fontWeight = FontWeight.Normal,
+                maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.quietStars(),
             )
-            if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 13.sp, maxLines = 3, modifier = Modifier.quietStars())
+            if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.quietStars())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
 // ---------------------------------------------------------------------------------------
-// Settings building blocks: a grouped list in glass, an inline switch, and square tiles.
+// Settings building blocks: a grouped list, an inline switch, and square tiles.
 // ---------------------------------------------------------------------------------------
 
-/** A small caps label above a group. */
+/** A quiet label above a group of rows. */
 @Composable
 fun GlassSectionLabel(text: String, modifier: Modifier = Modifier) {
     val sky = LocalSky.current
     Text(
         text,
         color = sky.inkSoft,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-        // Letter-spacing breaks the joins between Arabic letters, so only Latin gets it.
-        letterSpacing = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 0.sp else 0.2.sp,
-        modifier = modifier.padding(start = 8.dp, bottom = 8.dp),
+        fontSize = 14.sp,
+        modifier = modifier.padding(start = RowInset, top = 6.dp, bottom = 4.dp),
     )
 }
 
-/** One pane of glass holding several rows, like an iOS grouped list. */
+/** Several rows that belong together, straight on the ground. */
 @Composable
 fun GlassGroup(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    GlassPanel(modifier = modifier.fillMaxWidth(), cornerRadius = Radius.row) {
-        Column(Modifier.fillMaxWidth()) { content() }
-    }
+    Column(modifier.fillMaxWidth()) { content() }
 }
 
 /** A hairline between two rows of a [GlassGroup]. */
@@ -511,14 +264,14 @@ fun GlassDivider() {
     Box(
         Modifier
             .fillMaxWidth()
-            .padding(start = 66.dp, end = 18.dp)
-            .height(0.7.dp)
-            .background(sky.ink.copy(alpha = 0.14f)),
+            .padding(horizontal = RowInset)
+            .height(1.dp)
+            .background(sky.ink.copy(alpha = 0.09f)),
     )
 }
 
 /**
- * A row of a [GlassGroup]: icon in a soft disc, title, a value on the far side, and either a
+ * A row of a [GlassGroup]: icon, title, a value on the far side, and either a
  * chevron or whatever [trailing] draws. The row brightens under a finger.
  */
 @Composable
@@ -533,41 +286,26 @@ fun SettingsRow(
     minHeight: androidx.compose.ui.unit.Dp = 56.dp,
 ) {
     val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val wash by animateFloatAsState(if (pressed) 0.12f else 0f, tween(120), label = "wash")
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(sky.ink.copy(alpha = wash)) }
-            .then(
-                if (onClick != null) Modifier.clickable(interactionSource = source, indication = null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                } else Modifier,
-            )
+            .pressRow(onClick)
             .heightIn(min = minHeight)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
+            .padding(horizontal = RowInset, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).background(sky.ink.copy(alpha = 0.12f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = sky.ink, modifier = Modifier.size(21.dp)) }
-        Spacer(Modifier.width(14.dp))
+        Icon(icon, contentDescription = null, tint = sky.ink.copy(alpha = 0.85f), modifier = Modifier.size(23.dp))
+        Spacer(Modifier.width(17.dp))
         // The title takes the room that is left, so a wide switch beside it can never squeeze it
         // against the edge; a long title ends in "…" rather than pushing the controls off.
         Text(
             title,
             color = sky.ink,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Medium,
+            fontSize = 17.sp,
             maxLines = 2,
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-            modifier = if (trailing != null && value == null) Modifier.weight(1f).padding(end = 10.dp) else Modifier,
+            modifier = Modifier.weight(1f).padding(end = 10.dp),
         )
-        if (trailing == null || value != null) Spacer(Modifier.weight(1f))
         if (value != null) {
             Spacer(Modifier.width(10.dp))
             Text(
@@ -594,8 +332,8 @@ fun SettingsRow(
 }
 
 /**
- * A roomy row for Help and About: a tinted icon badge, a title and one quiet line saying what it does,
- * so nobody has to guess what a tap will open. [accent] colours the badge only; text stays on the sky's ink.
+ * A roomy row for Help and About: an icon, a title and one quiet line saying what it does,
+ * so nobody has to guess what a tap will open. [accent] colours the icon only; text stays on the sky's ink.
  */
 @Composable
 fun RichRow(
@@ -608,32 +346,18 @@ fun RichRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val sky = LocalSky.current
-    val haptic = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val wash by animateFloatAsState(if (pressed) 0.12f else 0f, tween(120), label = "richWash")
-    val badge = accent?.copy(alpha = 0.30f) ?: sky.ink.copy(alpha = 0.12f)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .drawBehind { drawRect(sky.ink.copy(alpha = wash)) }
-            .then(
-                if (onClick != null) Modifier.clickable(interactionSource = source, indication = null) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                } else Modifier,
-            )
-            .heightIn(min = 72.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .pressRow(onClick)
+            .heightIn(min = 68.dp)
+            .padding(horizontal = RowInset, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(
-            Modifier.size(46.dp).clip(RoundedCornerShape(15.dp)).background(badge),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = sky.ink, modifier = Modifier.size(25.dp)) }
-        Spacer(Modifier.width(14.dp))
+        Icon(icon, contentDescription = null, tint = accent ?: sky.ink.copy(alpha = 0.85f), modifier = Modifier.size(25.dp))
+        Spacer(Modifier.width(18.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = sky.ink, fontSize = 16.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(title, color = sky.ink, fontSize = 17.sp, maxLines = 1)
             if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 13.sp, lineHeight = 18.sp, maxLines = 2)
         }
         if (trailing != null) trailing()
@@ -645,7 +369,7 @@ fun RichRow(
 }
 
 /**
- * An inline choice between a few options. The selected one sits in a glass pill that slides
+ * An inline choice between a few options. The selected one sits in a pill that slides
  * (with a little spring) to wherever you tap, so a change is seen the moment it happens.
  */
 @Composable
@@ -678,14 +402,7 @@ fun GlassSegmented(
                     .padding(3.dp)
                     .graphicsLayer { translationX = pos * size.width }
                     .clip(RoundedCornerShape(17.dp))
-                    .background(sky.ink.copy(alpha = 0.22f))
-                    .drawBehind {
-                        drawRoundRect(
-                            sky.ink.copy(alpha = 0.55f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()),
-                        )
-                    },
+                    .background(sky.ink.copy(alpha = 0.22f)),
             )
             Row(Modifier.fillMaxSize()) {
                 options.forEachIndexed { i, (key, label) ->
@@ -716,7 +433,7 @@ fun GlassSegmented(
     }
 }
 
-/** A square-ish glass tile: icon over a short label. For actions that need no explanation. */
+/** A square-ish tile: icon over a short label. For actions that need no explanation. */
 @Composable
 fun GlassTile(
     icon: ImageVector,

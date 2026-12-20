@@ -265,24 +265,20 @@ fun ReliabilityDialog(ar: Boolean, health: NotificationHealth, onDismiss: () -> 
 private fun HealthRow(title: String, detail: String, ok: Boolean, action: String, onAction: () -> Unit) {
     val sky = LocalSky.current
     val dot = if (ok) Color(0xFF4FD08A) else Color(0xFFFFB74D)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(sky.ink.copy(alpha = 0.06f))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).background(dot, CircleShape))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, color = sky.ink, fontSize = 15.5.sp, fontWeight = FontWeight.Medium)
-            Text(detail, color = sky.inkSoft, fontSize = 12.5.sp, lineHeight = 16.sp)
+    Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 12.dp), verticalAlignment = Alignment.Top) {
+            Box(Modifier.padding(top = 8.dp).size(10.dp).background(dot, CircleShape))
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, color = sky.ink, fontSize = 18.sp)
+                Text(detail, color = sky.inkSoft, fontSize = 14.sp, lineHeight = 20.sp)
+                if (!ok) {
+                    Spacer(Modifier.height(12.dp))
+                    GlassButton(action, onClick = onAction, filled = true)
+                }
+            }
         }
-        if (!ok) {
-            Spacer(Modifier.width(8.dp))
-            GlassButton(action, onClick = onAction, filled = true)
-        }
+        io.github.sammynashed.emran.ui.design.GlassDivider()
     }
 }
 

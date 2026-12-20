@@ -58,7 +58,7 @@ val InterFontFamily = FontFamily(
  * letter-spacing (Inter is spaced for screens already; spacing Arabic breaks its joins).
  */
 fun emranTypography(arabic: Boolean): Typography {
-    val ui = if (arabic) ReadexFontFamily else InterFontFamily
+    val ui = ReadexFontFamily // one voice in both languages; Inter is for numbers
     fun st(family: FontFamily, w: FontWeight, size: Int, line: Int) = TextStyle(fontFamily = family, fontWeight = w, fontSize = size.sp, lineHeight = line.sp)
     return Typography(
         displayLarge = st(InterFontFamily, FontWeight.Light, 57, 64),

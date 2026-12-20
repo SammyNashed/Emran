@@ -3,6 +3,7 @@ package io.github.sammynashed.emran.ui.screens
 import io.github.sammynashed.emran.ui.design.GlassDialog
 import io.github.sammynashed.emran.ui.design.GlassSectionLabel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.ScreenHeader
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.design.glassSurface
@@ -209,7 +210,7 @@ fun HadithLibraryScreen(
     val available = rows.filter { !it.second }.map { it.first }
     val downloadedBytes = ready.filter { !it.bundled }.sumOf { it.bytes }
     var confirmDelete by remember { mutableStateOf<HadithBook?>(null) }
-    val full = { androidx.compose.foundation.lazy.grid.GridItemSpan(2) }
+    val full = { androidx.compose.foundation.lazy.grid.GridItemSpan(1) }
 
     HadithRoot(lang) {
         Column(Modifier.fillMaxSize()) {
@@ -218,11 +219,11 @@ fun HadithLibraryScreen(
                 onBack = onBack
             )
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
+                columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(1),
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 140.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
+                contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 120.dp),
+                horizontalArrangement = Arrangement.spacedBy(0.dp),
+                verticalArrangement = Arrangement.spacedBy(0.dp)
             ) {
                 item(span = { full() }) {
                     EntryChip(
@@ -258,11 +259,11 @@ fun HadithLibraryScreen(
                         text = if (lang == "ar") "الأحاديث الصحيحة فقط: البخاري ومسلم، ومن السنن ما صحّحه الألباني ولم يضعّفه أحد من العلماء المذكورين في مصادرنا. بعض الأحاديث بلا رقم حتى نتأكد منه."
                         else "Sahih hadith only: Bukhari and Muslim, and from the Sunan what Al-Albani graded sahih and no scholar listed in our sources graded weak. Some hadith show no number until we can confirm it.",
                         color = LocalSky.current.inkSoft,
-                        fontSize = 12.sp,
-                        lineHeight = 18.sp
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp
                     )
                 }
-                item(span = { full() }) { SectionLabel(if (lang == "ar") "جاهزة للقراءة" else "READY TO READ") }
+                item(span = { full() }) { SectionLabel(if (lang == "ar") "جاهزة للقراءة" else "Ready to read") }
                 gridItems(ready, key = { "r-" + it.id }) { book ->
                     HadithBookCard(
                         modifier = if (book.id == ready.first().id) Modifier else Modifier,
@@ -279,13 +280,13 @@ fun HadithLibraryScreen(
                 if (available.isNotEmpty()) {
                     item(span = { full() }) {
                         Column {
-                            SectionLabel(if (lang == "ar") "تنزيل المزيد" else "DOWNLOAD MORE")
+                            SectionLabel(if (lang == "ar") "تنزيل المزيد" else "Download more")
                             Text(
                                 text = if (lang == "ar") "تُحمَّل عند طلبك فقط، وتبقى على جهازك."
                                 else "Fetched only when you tap, then kept on your device. Nothing runs in the background.",
                                 color = LocalSky.current.inkSoft,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp
                             )
                         }
                     }
@@ -307,7 +308,7 @@ fun HadithLibraryScreen(
                         Text(
                             text = (if (lang == "ar") "الكتب المحمّلة تشغل " else "Downloaded books use ") + sizeLabel(downloadedBytes),
                             color = LocalSky.current.inkSoft,
-                            fontSize = 12.sp
+                            fontSize = 14.sp
                         )
                     }
                 }
@@ -329,9 +330,8 @@ fun HadithLibraryScreen(
 }
 
 /**
- * A collection as a square glass card, the same shape as the Adhkar folders. An
- * installed book opens on tap; one that is not installed shows its size and a
- * download button that turns into a progress ring while it transfers.
+ * A collection as one line. An installed book opens on tap; one that is not installed shows its size and a
+ * download mark that turns into a progress ring while it transfers.
  */
 @Composable
 private fun HadithBookCard(
@@ -345,73 +345,32 @@ private fun HadithBookCard(
     onDownload: () -> Unit,
     onRemove: (() -> Unit)?
 ) {
-    val accent = if (installed) LocalSky.current.ink else LocalSky.current.inkSoft
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            // English: tall enough for a two-line name plus "Sahih selection" and the count, so every
-            // card matches ("Sunan Abi Dawud" wraps, "Jami' at-Tirmidhi" doesn't). Arabic always fits 150.
-            .heightIn(min = if (lang == "ar") 150.dp else 186.dp)
-            .glassSurface(24.dp)
-            .clickable(enabled = installed || state !is PackState.Downloading) {
-                if (installed) onClick() else onDownload()
-            }
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize().padding(14.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
+    val sky = LocalSky.current
+    val ar = lang == "ar"
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().pressRow({ if (installed) onClick() else if (state !is PackState.Downloading) onDownload() })
+                .heightIn(min = 68.dp).padding(start = 4.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.MenuBook, contentDescription = null, tint = accent, modifier = Modifier.size(40.dp))
-            Spacer(Modifier.height(12.dp))
-            // In English "Sahih selection from Jami' at-Tirmidhi" can't fit a half-width card, so the
-            // card shows the book's own name and moves "Sahih selection" to the small line under it.
-            val selection = lang != "ar" && book.isSelection
-            Text(
-                text = book.shortTitle(lang),
-                color = if (installed) LocalSky.current.ink else LocalSky.current.inkSoft,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                lineHeight = 19.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                fontFamily = if (lang == "ar") SurahNameFontFamily else null
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = if (selection) "Sahih selection\n$subtitle" else subtitle,
-                color = LocalSky.current.inkSoft,
-                fontSize = 11.sp,
-                maxLines = 2,
-                textAlign = TextAlign.Center
-            )
-            if (state is PackState.Failed) {
-                Spacer(Modifier.height(4.dp))
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (lang == "ar") "تعذّر التنزيل. اضغط للمحاولة" else "Failed. Tap to retry",
-                    color = Color(0xFFFF8A80),
-                    fontSize = 10.sp,
-                    textAlign = TextAlign.Center
+                    book.shortTitle(lang), color = sky.ink, fontSize = if (ar) 22.sp else 19.sp, lineHeight = if (ar) 30.sp else 25.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = if (ar) SurahNameFontFamily else null,
                 )
+                if (state is PackState.Failed) Text(if (ar) "تعذّر التنزيل. اضغط للمحاولة" else "Failed. Tap to retry", color = Color(0xFFFF8A80), fontSize = 14.sp)
+                else Text(if (!ar && book.isSelection) "Sahih selection, $subtitle" else subtitle, color = sky.inkSoft, fontSize = 14.sp)
             }
-        }
-        // Corner control: progress ring, download, or remove.
-        Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(32.dp), Alignment.Center) {
-            when {
-                state is PackState.Downloading -> CircularProgressIndicator(
-                    progress = { state.fraction },
-                    modifier = Modifier.size(24.dp),
-                    strokeWidth = 3.dp,
-                    color = LocalSky.current.ink
-                )
-                !installed -> Icon(Icons.Default.Download, contentDescription = "Download", tint = LocalSky.current.ink, modifier = Modifier.size(22.dp))
-                onRemove != null -> IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = LocalSky.current.inkSoft, modifier = Modifier.size(18.dp))
+            Box(Modifier.size(48.dp), Alignment.Center) {
+                when {
+                    state is PackState.Downloading -> CircularProgressIndicator(progress = { state.fraction }, modifier = Modifier.size(24.dp), strokeWidth = 3.dp, color = sky.ink)
+                    !installed -> Icon(Icons.Default.Download, if (ar) "تنزيل" else "Download", tint = sky.ink, modifier = Modifier.size(23.dp))
+                    onRemove != null -> IconButton(onClick = onRemove) { Icon(Icons.Default.Delete, if (ar) "حذف" else "Remove", tint = sky.inkSoft, modifier = Modifier.size(20.dp)) }
+                    else -> Unit
                 }
-                else -> Unit
             }
         }
+        io.github.sammynashed.emran.ui.design.GlassDivider()
     }
 }
 
@@ -425,14 +384,13 @@ private fun EntryChip(
     Row(
         modifier = modifier
             .heightIn(min = 52.dp)
-            .glassSurface(16.dp)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .pressRow(onClick)
+            .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        Icon(icon, contentDescription = null, tint = LocalSky.current.ink, modifier = Modifier.size(20.dp))
-        Text(label, color = LocalSky.current.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        Icon(icon, contentDescription = null, tint = LocalSky.current.ink.copy(alpha = 0.85f), modifier = Modifier.size(23.dp))
+        Text(label, color = LocalSky.current.ink, fontSize = 18.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -472,58 +430,22 @@ fun HadithBookScreen(bookId: String, onBack: () -> Unit, onOpenChapter: (Int) ->
             if (chapters == null) {
                 Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = LocalSky.current.ink) }
             } else {
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(2),
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 140.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    gridItems(chapters, key = { it.id }) { ch ->
-                        // Same square glass card as the Adhkar folders: number in place of the icon,
-                        // up to three lines of title (chapter names are long), then the count.
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .glassSurface(24.dp)
-                                .clickable { onOpenChapter(ch.id) }
+                LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 120.dp)) {
+                    items(chapters, key = { it.id }) { ch ->
+                        val sky = LocalSky.current
+                        Row(
+                            Modifier.fillMaxWidth().pressRow({ onOpenChapter(ch.id) }).heightIn(min = 62.dp).padding(horizontal = 4.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(LocalSky.current.ink.copy(alpha = 0.16f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text((chapters.indexOf(ch) + 1).toString(), color = LocalSky.current.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, bypassNumerals = true)
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Text(
-                                    text = ch.title(lang),
-                                    color = LocalSky.current.ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    lineHeight = 18.sp,
-                                    fontFamily = if (lang == "ar") SurahNameFontFamily else null,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                    bypassNumerals = true
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Text(
-                                    text = countLabel(ch.count, lang),
-                                    color = LocalSky.current.inkSoft,
-                                    fontSize = 11.sp
-                                )
-                            }
+                            Text((chapters.indexOf(ch) + 1).toString(), color = sky.ink.copy(alpha = 0.58f), fontSize = 15.sp, bypassNumerals = true, maxLines = 1, softWrap = false, modifier = Modifier.width(40.dp))
+                            Text(
+                                ch.title(lang), color = sky.ink, fontSize = if (lang == "ar") 20.sp else 18.sp, lineHeight = if (lang == "ar") 30.sp else 25.sp,
+                                fontFamily = if (lang == "ar") SurahNameFontFamily else null, maxLines = 3, overflow = TextOverflow.Ellipsis, bypassNumerals = true,
+                                modifier = Modifier.weight(1f).padding(end = 12.dp),
+                            )
+                            Text(ch.count.toString(), color = sky.inkSoft, fontSize = 14.sp, bypassNumerals = true)
                         }
+                        io.github.sammynashed.emran.ui.design.GlassDivider()
                     }
                 }
             }
@@ -575,7 +497,7 @@ fun HadithChapterScreen(bookId: String, chapterId: Int, focusNumber: Int?, onBac
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 140.dp),
+                    contentPadding = PaddingValues(start = Space.screen, end = Space.screen, bottom = 140.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     items(list, key = { it.number }) { h ->
@@ -617,25 +539,17 @@ private fun HadithCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .glassSurface(20.dp)
-            .then(if (focused) Modifier.border(BorderStroke(1.5.dp, accent), RoundedCornerShape(20.dp)) else Modifier)
-            .padding(16.dp)
+            .then(if (focused) Modifier.clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.08f)).padding(horizontal = 12.dp) else Modifier)
+            .padding(horizontal = 4.dp, vertical = 10.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             // No pill rather than a guessed number.
             if (hadith.ref.isNotBlank()) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(accent.copy(alpha = 0.15f))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text("#${hadith.ref}", color = accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, bypassNumerals = true)
-                }
+                    Text("#${hadith.ref}", color = accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, bypassNumerals = true)
             }
             hadith.gradeLabel(lang)?.let { label ->
                 Spacer(Modifier.width(8.dp))
-                Text(label, color = LocalSky.current.inkSoft, fontSize = 12.sp)
+                Text(label, color = LocalSky.current.inkSoft, fontSize = 14.sp)
             }
             Spacer(Modifier.weight(1f))
             ItemActions(
@@ -683,9 +597,11 @@ private fun HadithCard(
         Text(
             text = sourceLabel,
             color = LocalSky.current.inkSoft,
-            fontSize = 11.sp,
+            fontSize = 13.sp,
             bypassNumerals = true
         )
+        Spacer(Modifier.height(14.dp))
+        io.github.sammynashed.emran.ui.design.GlassDivider()
     }
 }
 
@@ -761,8 +677,8 @@ fun HadithSearchScreen(
                     Text(
                         when {
                             tab == "adhkar" -> if (lang == "ar") "ابحث في الأذكار…" else "Search adhkar…"
-                            lang == "ar" -> "ابحث في الأحاديث، أو اكتب رقم الحديث…"
-                            else -> "Search hadith, or type a hadith number…"
+                            lang == "ar" -> "ابحث، أو اكتب رقم الحديث"
+                            else -> "Search, or type a hadith number"
                         },
                         color = LocalSky.current.inkSoft, fontSize = 14.sp
                     )
@@ -788,7 +704,7 @@ fun HadithSearchScreen(
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp)
+                    .padding(horizontal = Space.screen)
                     .focusRequester(focus)
             )
             Spacer(Modifier.height(8.dp))
@@ -801,11 +717,12 @@ fun HadithSearchScreen(
                 options = if (lang == "ar") tabs.reversed() else tabs,
                 selectedKey = tab,
                 onSelect = { tab = it },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Space.screen),
             )
             Spacer(Modifier.height(8.dp))
 
             val status = when {
+                query.isBlank() -> ""
                 query.trim().length < 2 && !query.trim().all { it.isDigit() && query.isNotEmpty() } ->
                     if (lang == "ar") "اكتب حرفين على الأقل" else "Type at least two letters."
                 searching -> if (lang == "ar") "جارٍ البحث… $scanned/$total" else "Searching… $scanned of $total books"
@@ -814,20 +731,20 @@ fun HadithSearchScreen(
                 else -> ""
             }
             if (status.isNotEmpty()) {
-                Text(status, color = LocalSky.current.inkSoft, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 24.dp))
+                Text(status, color = LocalSky.current.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 24.dp))
             }
             if (installedCount < totalBooks && query.isNotBlank()) {
                 Text(
                     text = if (lang == "ar") "البحث في $installedCount من $totalBooks كتابًا — نزّل المزيد من قسم الأحاديث."
                     else "Searching $installedCount of $totalBooks books. Download more from the Hadith page to widen it.",
-                    color = LocalSky.current.inkSoft, fontSize = 11.sp,
+                    color = LocalSky.current.inkSoft, fontSize = 13.sp,
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 2.dp)
                 )
             }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 140.dp),
+                contentPadding = PaddingValues(start = Space.screen, end = Space.screen, top = 8.dp, bottom = 140.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (tab == "adhkar") {
@@ -863,17 +780,16 @@ private fun ResultCard(title: String, body: AnnotatedString, arabic: Boolean, on
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .glassSurface(16.dp)
-            .clickable(onClick = onClick)
-            .padding(14.dp)
+            .pressRow(onClick)
+            .padding(horizontal = 4.dp, vertical = 10.dp)
     ) {
-        Text(title, color = LocalSky.current.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, bypassNumerals = true)
+        Text(title, color = LocalSky.current.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, bypassNumerals = true)
         Spacer(Modifier.height(6.dp))
         Text(
             text = body,
             color = LocalSky.current.inkSoft,
-            fontSize = if (arabic) 18.sp else 14.sp,
-            lineHeight = if (arabic) 30.sp else 21.sp,
+            fontSize = if (arabic) 19.sp else 16.sp,
+            lineHeight = if (arabic) 32.sp else 24.sp,
             fontFamily = if (arabic) SurahNameFontFamily else null,
             textAlign = if (arabic) TextAlign.Right else null,
             maxLines = 4,

@@ -71,6 +71,12 @@ import io.github.sammynashed.emran.ui.design.GlassSegmented
 import io.github.sammynashed.emran.ui.design.GlassTile
 import androidx.compose.animation.core.tween
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.CalendarMonth
 import io.github.sammynashed.emran.ui.design.SettingsRow
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.design.glassEntrance
@@ -91,6 +97,10 @@ fun FineTuneScreen(
     onOpenFloatingDhikr: () -> Unit = {},
     onOpenStorage: () -> Unit = {},
     onOpenPrayerStatus: () -> Unit = {},
+    onBackToToday: () -> Unit = {},
+    onOpenHadith: () -> Unit = {},
+    onOpenAdhkar: () -> Unit = {},
+    onOpenCalendar: () -> Unit = {},
 ) {
     val lang = LocalAppLanguage.current
     val context = LocalContext.current
@@ -124,7 +134,6 @@ fun FineTuneScreen(
     var showUpdateDialog by remember { mutableStateOf(false) }
     var showUpdateUnreachable by remember { mutableStateOf(false) }
     val updateScope = rememberCoroutineScope()
-    var showExitConfirmDialog by remember { mutableStateOf(false) }
     var showUpdateChoice by remember { mutableStateOf(false) }
 
     val formatter = remember { DateTimeFormatter.ofPattern("HH:mm") }
@@ -159,16 +168,8 @@ fun FineTuneScreen(
         } else if (settingsPage != null) {
             settingsPage = null
         } else {
-            showExitConfirmDialog = true
+            onBackToToday()
         }
-    }
-
-    if (showExitConfirmDialog) {
-        ExitDialog(
-            ar = lang == "ar",
-            onExit = { showExitConfirmDialog = false; (context as? android.app.Activity)?.finish() },
-            onDismiss = { showExitConfirmDialog = false },
-        )
     }
 
     val themeModes = remember(lang) {
@@ -256,43 +257,68 @@ fun FineTuneScreen(
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             when (page) {
-                null -> Column(
-                    Modifier.fillMaxSize().padding(horizontal = Space.screen).padding(bottom = 104.dp),
+                // Three places to go, written across the sky like the prayer on Today, and the settings in four plain
+                // lines on the ground. Rule: a new setting goes INSIDE one of the four, never as a new line here.
+                null -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val open = io.github.sammynashed.emran.ui.design.LocalOpenSky.current
+                    val full = this.maxHeight
+                    val tall = full > 560.dp
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Space.screen).padding(bottom = 100.dp)) {
+                        Column(Modifier.heightIn(min = if (tall) full * 0.60f else 0.dp).padding(top = if (tall) 40.dp else 0.dp)) {
+                            listOf(
+                                (if (ar) "الأحاديث" else "Hadith") to onOpenHadith,
+                                (if (ar) "الأذكار" else "Adhkar") to onOpenAdhkar,
+                                (if (ar) "التقويم" else "Calendar") to onOpenCalendar,
+                            ).forEach { (name, go) ->
+                                Text(
+                                    name, color = open.ink, fontSize = cappedSp(40f, 1.15f), lineHeight = cappedSp(if (ar) 60f else 52f, 1.15f),
+                                    fontWeight = FontWeight.Light, maxLines = 1,
+                                    modifier = Modifier.fillMaxWidth().pressRow(go).padding(horizontal = 4.dp, vertical = if (ar) 4.dp else 8.dp),
+                                )
+                            }
+                        }
+                        HubLine(
+                            if (ar) "الأذان والتذكيرات" else "Adhan and reminders",
+                            note = if (health.allGood) null else (if (ar) "يحتاج انتباهك" else "Needs attention"), warn = !health.allGood,
+                        ) { settingsPage = "reminders" }
+                        GlassDivider()
+                        HubLine(if (ar) "المواقيت" else "Prayer times", note = LocationPresets.getLocalizedName(activeLocationName, lang), onClick = onOpenCalculation)
+                        GlassDivider()
+                        HubLine(if (ar) "التطبيق" else "App") { settingsPage = "app" }
+                        GlassDivider()
+                        val fresh = updateResult is UpdateChecker.Result.Available
+                        HubLine(
+                            if (ar) "المساعدة وحول" else "Help and about",
+                            note = if (fresh) (if (ar) "تحديث جديد" else "Update") else null, warn = fresh,
+                        ) { settingsPage = "help" }
+                    }
+                }
+
+                "reminders" -> SettingsSubPage(
+                    title = if (ar) "الأذان والتذكيرات" else "Adhan and reminders",
+                    subtitle = null,
+                    onBack = { settingsPage = null },
                 ) {
-                    Text(
-                        text = if (ar) "الإعدادات" else "Settings",
-                        color = sky.ink,
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 4.dp, bottom = Space.sm, start = 4.dp),
-                    )
-                    // The hub: two quiet groups of rows, one row per area, each saying where it stands.
-                    // Rule: at most 3 groups / 9 rows here. A new feature goes INSIDE an area's page.
-                    GlassSectionLabel(if (ar) "الصلاة" else "PRAYER")
-                    GlassGroup(Modifier.glassEntrance(0)) {
+                    GlassGroup {
                         SettingsRow(
-                            icon = Icons.Default.Notifications,
+                            minHeight = 50.dp,
+                            icon = Icons.Outlined.Notifications,
                             title = if (ar) "الأذان" else "Adhan",
                             value = adhanLabel,
                             onClick = onOpenAdhanBehavior,
                         )
                         GlassDivider()
                         SettingsRow(
-                            icon = Icons.Default.Schedule,
+                            minHeight = 50.dp,
+                            icon = Icons.Outlined.Schedule,
                             title = if (ar) "المواقيت في الإشعارات" else "Prayer times in notifications",
                             value = if (io.github.sammynashed.emran.service.PrayerStatus.isOn(context)) (if (ar) "مفعّل" else "On") else (if (ar) "متوقف" else "Off"),
                             onClick = onOpenPrayerStatus,
                         )
                         GlassDivider()
                         SettingsRow(
-                            icon = Icons.Default.Explore,
-                            title = if (ar) "المواقيت" else "Prayer times",
-                            value = LocationPresets.getLocalizedName(activeLocationName, lang),
-                            onClick = onOpenCalculation,
-                        )
-                        GlassDivider()
-                        SettingsRow(
-                            icon = Icons.Default.Alarm,
+                            minHeight = 50.dp,
+                            icon = Icons.Outlined.Alarm,
                             title = if (ar) "وصول التنبيه" else "Reliable alerts",
                             onClick = onOpenReliableAlerts,
                             trailing = {
@@ -308,63 +334,7 @@ fun FineTuneScreen(
                             },
                         )
                     }
-
                     Spacer(Modifier.height(Space.md))
-                    GlassSectionLabel(if (ar) "عِمران" else "EMRAN")
-                    GlassGroup(Modifier.glassEntrance(1)) {
-                        SettingsRow(
-                            icon = Icons.Outlined.NightsStay,
-                            title = if (ar) "التذكيرات" else "Reminders",
-                            value = if (remindersOn == 0) (if (ar) "متوقفة" else "Off") else (if (ar) "$remindersOn مفعّلة" else "$remindersOn on"),
-                            onClick = { settingsPage = "reminders" },
-                        )
-                        GlassDivider()
-                        SettingsRow(
-                            icon = Icons.Outlined.WbTwilight,
-                            title = if (ar) "التطبيق" else "App",
-                            value = (if (ar) "العربية" else "English") + " · " +
-                                (if (io.github.sammynashed.emran.data.TimeFormat.use24) (if (ar) "٢٤ ساعة" else "24h") else (if (ar) "١٢ ساعة" else "12h")),
-                            onClick = { settingsPage = "app" },
-                        )
-                        GlassDivider()
-                        SettingsRow(
-                            icon = Icons.Outlined.Info,
-                            title = if (ar) "المساعدة وحول" else "Help & about",
-                            onClick = { settingsPage = "help" },
-                            trailing = if (updateResult is UpdateChecker.Result.Available) ({
-                                Box(Modifier.size(8.dp).background(Color(0xFFFFB74D), CircleShape))
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (ar) "تحديث جديد" else "Update", color = sky.inkSoft, fontSize = 14.sp)
-                                Spacer(Modifier.width(6.dp))
-                                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = sky.inkSoft, modifier = Modifier.size(22.dp))
-                            }) else null,
-                        )
-                    }
-
-                    // The quiet signature at the foot: the mark and the version, a tap opens About.
-                    Spacer(Modifier.weight(1f))
-                    Row(
-                        Modifier.fillMaxWidth().padding(bottom = Space.md)
-                            .clip(RoundedCornerShape(14.dp))
-                            .clickable { showAboutMenu = true }
-                            .padding(vertical = 6.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        io.github.sammynashed.emran.ui.design.EmranMark(22.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            (if (ar) "عِمران " else "Emran ") + BuildConfig.VERSION_NAME,
-                            color = sky.inkSoft, fontSize = 12.sp, fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-
-                "reminders" -> SettingsSubPage(
-                    title = if (ar) "التذكيرات" else "Reminders",
-                    subtitle = if (ar) "تنبيهات هادئة تذكّرك بالأذكار وسورة الكهف" else "Quiet nudges for your adhkar and al-Kahf",
-                    onBack = { settingsPage = null },
-                ) {
                     GlassGroup {
                         rKinds.forEachIndexed { i, kind ->
                             if (i > 0) GlassDivider()
@@ -571,7 +541,7 @@ fun FineTuneScreen(
                 }
             }
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(sky.ink.copy(alpha = 0.06f)),
+                Modifier.fillMaxWidth(),
             ) {
                 data class Item(val icon: androidx.compose.ui.graphics.vector.ImageVector, val title: String, val sub: String, val open: () -> Unit)
                 listOf(
@@ -688,6 +658,8 @@ fun FineTuneScreen(
 
 
 
+private val HUB_ROW = 50.dp
+
 /** A switch's width in dp, growing with the user's font size so its labels never collide (up to 1.6x). */
 @androidx.compose.runtime.Composable
 private fun segW(base: Int): androidx.compose.ui.unit.Dp =
@@ -697,6 +669,7 @@ private fun segW(base: Int): androidx.compose.ui.unit.Dp =
 /** A card's page inside Settings: a header with Back, then its rows (these pages may grow and scroll; the hub never does). */
 @androidx.compose.runtime.Composable
 private fun SettingsSubPage(title: String, subtitle: String?, onBack: () -> Unit, content: @androidx.compose.runtime.Composable ColumnScope.() -> Unit) {
+    io.github.sammynashed.emran.ui.design.InnerPage()
     Column(Modifier.fillMaxSize()) {
         io.github.sammynashed.emran.ui.design.ScreenHeader(
             title = title, subtitle = subtitle, onBack = onBack,
@@ -710,3 +683,13 @@ private fun SettingsSubPage(title: String, subtitle: String?, onBack: () -> Unit
     }
 }
 
+/** One plain line of the More page: a name, and only when it matters a quiet note beside it. */
+@Composable
+private fun HubLine(title: String, note: String? = null, warn: Boolean = false, onClick: () -> Unit) {
+    val sky = LocalSky.current
+    Row(Modifier.fillMaxWidth().pressRow(onClick).heightIn(min = 58.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = sky.ink, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        if (warn) { Box(Modifier.size(8.dp).background(Color(0xFFFFB74D), CircleShape)); Spacer(Modifier.width(8.dp)) }
+        if (note != null) Text(note, color = sky.inkSoft, fontSize = 15.sp, maxLines = 1)
+    }
+}

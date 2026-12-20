@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -138,32 +139,24 @@ fun PrayerTimesScreen(
                 .padding(horizontal = Space.screen)
                 .padding(bottom = 124.dp),
         ) {
-            ScreenHeader(title = if (ar) "مواقيت الصلاة" else "Prayer Times", onBack = onBack)
+            ScreenHeader(title = if (ar) "مواقيت الصلاة" else "Prayer times", onBack = onBack)
 
             // Scrolls on short phones so Maghrib and Isha are never out of reach.
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.md)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 rows.forEach { r ->
                     val isNext = r.key == nextKey
-                    GlassPanel(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .then(
-                                if (isNext) Modifier.border(1.dp, sky.ink.copy(alpha = 0.40f), RoundedCornerShape(Radius.row))
-                                else Modifier,
-                            ),
-                        cornerRadius = Radius.row,
-                        tint = if (isNext) 1.5f else 1f,
-                    ) {
+                    if (r.key != "Fajr") io.github.sammynashed.emran.ui.design.GlassDivider()
+                    Column(Modifier.fillMaxWidth()) {
                         Row(
                             Modifier
                                 .fillMaxWidth()
-                                .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                                .heightIn(min = 76.dp).padding(start = 4.dp, top = 6.dp, bottom = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     text = if (ar) r.ar else r.en,
-                                    color = sky.ink, fontSize = 21.sp, fontWeight = FontWeight.Medium,
+                                    color = if (isNext) sky.accent else sky.ink, fontSize = 21.sp, fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
                                 )
                                 // On is the default and the bell already says so; words are kept for
                                 // the cases that need them: switched off, or already tomorrow's time.
@@ -175,7 +168,7 @@ fun PrayerTimesScreen(
                                 // name above the row's centre.
                                 if (status.isNotEmpty()) Text(
                                     text = status,
-                                    color = sky.inkSoft, fontSize = 12.sp,
+                                    color = sky.inkSoft, fontSize = 14.sp,
                                     maxLines = 1, softWrap = false,
                                 )
                             }
@@ -241,8 +234,6 @@ private fun Box56(on: Boolean, onClick: () -> Unit, content: @Composable () -> U
         modifier = Modifier
             .size(Target.key)
             .clip(CircleShape)
-            .background(sky.ink.copy(alpha = if (on) 0.14f else 0.06f))
-            .border(1.dp, sky.ink.copy(alpha = if (on) 0.20f else 0.10f), CircleShape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

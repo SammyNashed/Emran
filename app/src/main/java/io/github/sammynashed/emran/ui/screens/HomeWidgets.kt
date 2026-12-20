@@ -59,6 +59,7 @@ import io.github.sammynashed.emran.data.PrayerTimeCalculator.PrayerTimes
 
 import io.github.sammynashed.emran.ui.design.GlassPanel
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.Radius
 import io.github.sammynashed.emran.ui.design.glassEntrance
 import io.github.sammynashed.emran.ui.design.quietStars
@@ -125,82 +126,43 @@ fun rememberDailyAyah(day: LocalDate, english: Boolean): DailyAyah? {
     }.value
 }
 
+/** One ayah resting on the ground: its words, where it is from, and a way to share it as a picture. Tap to read more. */
 @Composable
-fun AyahOfTheDayCard(
-    ayah: DailyAyah?,
-    ar: Boolean,
-    onOpen: (surah: Int, ayah: Int) -> Unit,
-    modifier: Modifier = Modifier,
-    /** True when the card is handed a bounded height: it then uses all of it, centring the ayah in the room. */
-    fill: Boolean = false,
-) {
+fun AyahOfTheDay(ayah: DailyAyah?, ar: Boolean, onOpen: (surah: Int, ayah: Int) -> Unit, modifier: Modifier = Modifier) {
     val sky = LocalSky.current
     val context = LocalContext.current
-    val haptic = LocalHapticFeedback.current
-    PressGlass(
-        onClick = { ayah?.let { onOpen(it.surah, it.ayah) } },
-        modifier = modifier.fillMaxWidth(),
-        cornerRadius = Radius.row,
-        enterIndex = 0,
-    ) {
-        Column((if (fill) Modifier.fillMaxSize() else Modifier.fillMaxWidth()).padding(start = 20.dp, end = 12.dp, top = 8.dp, bottom = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.AutoMirrored.Outlined.MenuBook, null, tint = sky.inkSoft, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(if (ar) "آية اليوم" else "Ayah of the day", color = sky.inkSoft, fontSize = 12.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                Spacer(Modifier.weight(1f))
-                if (ayah != null) {
-                    Text(
-                        if (ar) "${ayah.surahAr} : ${ayah.ayah}" else "${ayah.surahEn} ${ayah.surah}:${ayah.ayah}",
-                        color = sky.inkSoft, fontSize = 12.5.sp, maxLines = 1,
-                        modifier = Modifier.padding(start = 8.dp),
-                    )
-                    // The picture, not the words, is what gets shared: no caption travels with it.
-                    Box(
-                        Modifier.size(width = 44.dp, height = 34.dp).clip(CircleShape)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                io.github.sammynashed.emran.ui.share.ShareCard.share(
-                                    context,
-                                    io.github.sammynashed.emran.ui.share.ShareCard.Content(
-                                        arabic = ayah.text,
-                                        english = if (ar) ayah.tafsirAr else ayah.tafsirEn,
-                                        quran = true,
-                                        source = if (ar) "القرآن الكريم · سورة ${ayah.surahAr} · ${ayah.surah}:${ayah.ayah}"
-                                        else "Qur'an · ${ayah.surahEn} ${ayah.surah}:${ayah.ayah} · " + io.github.sammynashed.emran.data.TafsirLibrary.let { l ->
-                                            l.editions(context).firstOrNull { it.id == l.selectedId(context, "en") }?.nameEn ?: "Al-Mukhtasar"
-                                        },
-                                    ),
-                                    lang = if (ar) "ar" else "en",
-                                    withCaption = false,
-                                )
+    Column(modifier.fillMaxWidth().pressRow(ayah?.let { a -> { onOpen(a.surah, a.ayah) } }, corner = 18.dp).padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 0.dp)) {
+        val english = if (ar) null else ayah?.english
+        // Measured, not guessed: the Qur'an is never cut mid-word, and a long ayah says it goes on.
+        if (english != null) FitText(
+            text = standaloneTranslation(english), maxSp = 18f, minSp = 16f, maxLines = 3, lineHeightRatio = 1.42f, fontFamily = null,
+            moreLabel = "Read the full ayah", modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+        ) else FitText(
+            text = ayah?.text ?: " ", maxSp = 25f, minSp = 21f, maxLines = 2, lineHeightRatio = 1.65f, fontFamily = MushafFontFamily,
+            moreLabel = "اقرأ الآية كاملة", modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
+        )
+        if (ayah != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(if (ar) "${ayah.surahAr} ${ayah.ayah}" else "${ayah.surahEn} ${ayah.surah}:${ayah.ayah}", color = sky.inkSoft, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+            // The picture, not the words, is what gets shared: no caption travels with it.
+            Box(
+                Modifier.size(width = 48.dp, height = 36.dp).pressRow({
+                    io.github.sammynashed.emran.ui.share.ShareCard.share(
+                        context,
+                        io.github.sammynashed.emran.ui.share.ShareCard.Content(
+                            arabic = ayah.text,
+                            english = if (ar) ayah.tafsirAr else ayah.tafsirEn,
+                            quran = true,
+                            source = if (ar) "القرآن الكريم · سورة ${ayah.surahAr} · ${ayah.surah}:${ayah.ayah}"
+                            else "Qur'an · ${ayah.surahEn} ${ayah.surah}:${ayah.ayah} · " + io.github.sammynashed.emran.data.TafsirLibrary.let { l ->
+                                l.editions(context).firstOrNull { it.id == l.selectedId(context, "en") }?.nameEn ?: "Al-Mukhtasar"
                             },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(Icons.Outlined.Share, if (ar) "مشاركة" else "Share", tint = sky.ink, modifier = Modifier.size(19.dp))
-                    }
-                }
-            }
-            val english = if (ar) null else ayah?.english
-            // Measured, not guessed: the largest size at which the whole ayah fits the lines it
-            // is given. Qur'an is never cut off, however long the day's ayah is.
-            if (english != null) {
-                FitText(
-                    text = "\u201C${standaloneTranslation(english)}\u201D",
-                    maxSp = 18f, minSp = 16f, maxLines = 3, lineHeightRatio = 1.3f,
-                    fontFamily = null,
-                    moreLabel = "\u2026  Read the full ayah \u203A",
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, end = 8.dp),
-                )
-            } else {
-                FitText(
-                    text = ayah?.text ?: " ",
-                    maxSp = 24f, minSp = 20f, maxLines = 3, lineHeightRatio = 1.6f,
-                    fontFamily = MushafFontFamily,
-                    moreLabel = "\u2026  اقرأ الآية كاملة \u2039",
-                    modifier = Modifier.fillMaxWidth().padding(end = 8.dp),
-                )
-            }
+                        ),
+                        lang = if (ar) "ar" else "en",
+                        withCaption = false,
+                    )
+                }),
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Outlined.Share, if (ar) "مشاركة" else "Share", tint = sky.inkSoft, modifier = Modifier.size(20.dp)) }
         }
     }
 }
@@ -249,15 +211,15 @@ private fun FitText(
             }
         }
         val (size, shown, truncated) = plan
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.fillMaxWidth()) {
             Text(
                 text = shown,
                 color = sky.ink,
                 fontSize = size.sp,
                 lineHeight = (size * lineHeightRatio).sp,
                 fontFamily = fontFamily,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().quietStars(),
+                fontWeight = if (fontFamily == null) FontWeight.Light else null,
+                modifier = Modifier.fillMaxWidth(),
                 bypassNumerals = true,
             )
             if (truncated) {
@@ -265,46 +227,4 @@ private fun FitText(
             }
         }
     }
-}
-
-// ---- Tiles ----------------------------------------------------------------------------------
-
-/** A glass pane that gives under a finger; tap and (optionally) long-press. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-internal fun PressGlass(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    onLongClick: (() -> Unit)? = null,
-    cornerRadius: androidx.compose.ui.unit.Dp = 24.dp,
-    enterIndex: Int? = null,
-    hapticOnTap: Boolean = true,
-    content: @Composable () -> Unit,
-) {
-    val haptic = LocalHapticFeedback.current
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.965f else 1f, spring(dampingRatio = 0.62f, stiffness = 520f), label = "press")
-    val glow by animateFloatAsState(if (pressed) 1.9f else 1f, spring(dampingRatio = 0.8f, stiffness = 420f), label = "glow")
-    GlassPanel(
-        modifier = modifier
-            .then(if (enterIndex != null) Modifier.glassEntrance(enterIndex) else Modifier)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
-            .combinedClickable(
-                interactionSource = source,
-                indication = null,
-                onClick = {
-                    if (hapticOnTap) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    onClick()
-                },
-                onLongClick = onLongClick?.let { lc ->
-                    {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        lc()
-                    }
-                },
-            ),
-        cornerRadius = cornerRadius,
-        tint = glow,
-    ) { content() }
 }

@@ -93,7 +93,7 @@ class PrayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     /** Which date the calendar icon on Home carries: the Gregorian day (default) or the Hijri one. */
-    val calendarBadgeHijri = MutableStateFlow(preferences.getBoolean("calendar_badge_hijri", false))
+    val calendarBadgeHijri = MutableStateFlow(preferences.getBoolean("calendar_badge_hijri", true))
 
     fun setCalendarBadgeHijri(on: Boolean) {
         preferences.edit().putBoolean("calendar_badge_hijri", on).apply()

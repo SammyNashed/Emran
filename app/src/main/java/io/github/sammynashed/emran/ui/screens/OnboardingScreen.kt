@@ -44,6 +44,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
@@ -59,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -77,10 +79,11 @@ import androidx.core.content.ContextCompat
 import io.github.sammynashed.emran.data.LocationPreset
 import io.github.sammynashed.emran.data.LocationPresets
 import io.github.sammynashed.emran.ui.design.ChoiceDialog
-import io.github.sammynashed.emran.ui.design.GlassPanel
+import io.github.sammynashed.emran.ui.design.GlassDivider
 import io.github.sammynashed.emran.ui.design.GlassSegmented
 import io.github.sammynashed.emran.service.AdhanPolicy
 import io.github.sammynashed.emran.ui.design.LocalSky
+import io.github.sammynashed.emran.ui.design.pressRow
 import io.github.sammynashed.emran.ui.design.SkyHost
 import io.github.sammynashed.emran.ui.design.Space
 import io.github.sammynashed.emran.ui.design.dialogPanelColor
@@ -149,24 +152,14 @@ fun OnboardingScreen(
 
     BackHandler(enabled = step > 0) { step -= 1 }
 
-    SkyHost(viewModel = viewModel, modifier = modifier) {
+    // Setup is one day in the valley: it begins at sunrise and each answer moves the sun on, until it is night and done.
+    val minute = floatArrayOf(405f, 570f, 1035f, 1210f)[step]
+    val Scenes = io.github.sammynashed.emran.ui.design.ValleyScene.Companion
+    SkyHost(viewModel = viewModel, modifier = modifier, scene = if (step == 0 || step == STEPS - 1) Scenes.Today else Scenes.Setup, minute = minute) {
         val sky = LocalSky.current
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = Space.screen),
         ) {
-            // Where you are in the four steps.
-            Row(
-                Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                repeat(STEPS) { i ->
-                    Box(
-                        Modifier.weight(1f).height(4.dp).clip(CircleShape)
-                            .background(sky.ink.copy(alpha = if (i <= step) 0.9f else 0.2f)),
-                    )
-                }
-            }
-
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AnimatedContent(
                     targetState = step,
@@ -180,10 +173,7 @@ fun OnboardingScreen(
                     when (s) {
                         0 -> WelcomeStep(ar, onLanguageSelect)
                         1 -> PlaceStep(ar, location) { location = it }
-                        2 -> ReminderStep(ar, notifications, asked, sound, { sound = it }, behavior, { behavior = it }) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            else notifications = true
-                        }
+                        2 -> ReminderStep(ar, notifications, asked, sound, { sound = it }, behavior, { behavior = it })
                         else -> ReviewStep(ar, location, method, school, if (notifications) sound else null, { method = it }, { school = it })
                     }
                 }
@@ -193,16 +183,20 @@ fun OnboardingScreen(
             Column(Modifier.fillMaxWidth().padding(bottom = 18.dp)) {
                 val last = step == STEPS - 1
                 val needsPlace = step == 1 && location == null
+                val toAllow = step == 2 && !notifications && !asked
                 BigButton(
                     label = when (step) {
                         0 -> if (ar) "ابدأ" else "Get started"
+                        2 -> if (toAllow) (if (ar) "السماح بالإشعارات" else "Allow notifications") else if (ar) "متابعة" else "Continue"
                         STEPS - 1 -> if (ar) "ابدأ باستخدام عِمران" else "Start using Emran"
                         else -> if (ar) "متابعة" else "Continue"
                     },
                     enabled = !needsPlace,
                 ) {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    if (last) {
+                    if (toAllow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else if (last) {
                         val loc = location ?: (LocationPresets.list.firstOrNull { it.name.contains("Mecca") } ?: LocationPresets.list[0])
                         // The behaviour preset is plain preferences, read by the alarm receiver.
                         io.github.sammynashed.emran.service.AdhanPolicy.apply {
@@ -214,13 +208,10 @@ fun OnboardingScreen(
                     } else step += 1
                 }
                 if (step > 0) {
-                    Text(
-                        if (ar) "رجوع" else "Back",
-                        color = sky.inkSoft, fontSize = 15.sp, fontWeight = FontWeight.Medium,
-                        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 6.dp)
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { step -= 1 }
-                            .padding(horizontal = 24.dp, vertical = 10.dp),
-                    )
+                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        QuietAction(if (ar) "رجوع" else "Back") { step -= 1 }
+                        if (toAllow) QuietAction(if (ar) "ليس الآن" else "Not now") { step += 1 }
+                    }
                 } else Spacer(Modifier.height(44.dp))
             }
         }
@@ -233,63 +224,33 @@ fun OnboardingScreen(
 private fun WelcomeStep(ar: Boolean, onLanguage: (String) -> Unit) {
     val sky = LocalSky.current
     val haptic = LocalHapticFeedback.current
-    Column(
-        Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Pillars(Modifier.size(132.dp))
-        Spacer(Modifier.height(26.dp))
+    val open = io.github.sammynashed.emran.ui.design.LocalOpenSky.current
+    Column(Modifier.fillMaxSize()) {
+        Spacer(Modifier.height(28.dp))
         Text(
-            if (ar) "عِمران" else "EMRAN",
-            color = sky.ink, fontSize = if (ar) 48.sp else 38.sp, fontWeight = FontWeight.Light,
-            fontFamily = if (ar) null else InterFontFamily, letterSpacing = if (ar) 0.sp else 8.sp,
+            if (ar) "عِمران" else "Emran", color = open.ink, fontSize = cappedSp(if (ar) 64f else 68f, 1.1f), lineHeight = cappedSp(if (ar) 92f else 76f, 1.1f),
+            fontWeight = FontWeight.Light, letterSpacing = if (ar) 0.sp else (-2).sp, modifier = Modifier.padding(horizontal = 4.dp),
         )
-        Spacer(Modifier.height(10.dp))
         Text(
             if (ar) "الصلاة والقرآن والأذكار\nبهدوء، ودون إنترنت" else "Prayer, Quran and dhikr,\nquietly and offline.",
-            color = sky.inkSoft, fontSize = 17.sp, lineHeight = 26.sp, textAlign = TextAlign.Center,
+            color = open.ink, fontSize = 20.sp, lineHeight = 29.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
         )
-        Spacer(Modifier.height(44.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            listOf("ar" to "العربية", "en" to "English").forEach { (code, name) ->
-                val on = (code == "ar") == ar
-                GlassPanel(
-                    Modifier.weight(1f).height(62.dp)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onLanguage(code)
-                        },
-                    cornerRadius = 31.dp, tint = if (on) 1.9f else 0.8f,
-                ) {
-                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                        if (on) {
-                            Icon(Icons.Default.Check, null, tint = sky.ink, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(8.dp))
-                        }
-                        Text(name, color = if (on) sky.ink else sky.inkSoft, fontSize = 20.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                    }
-                }
+        Spacer(Modifier.weight(1f))
+        listOf("ar" to "العربية", "en" to "English").forEachIndexed { i, (code, name) ->
+            val on = (code == "ar") == ar
+            if (i > 0) GlassDivider()
+            Row(
+                Modifier.fillMaxWidth().pressRow({
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onLanguage(code)
+                }).heightIn(min = 64.dp).padding(horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(name, color = if (on) sky.ink else sky.inkSoft, fontSize = 22.sp, fontWeight = FontWeight.Light, modifier = Modifier.weight(1f))
+                if (on) Icon(Icons.Default.Check, null, tint = sky.ink, modifier = Modifier.size(24.dp))
             }
         }
-    }
-}
-
-/** The five pillars of Emran's icon, flat, inside a thin ring. */
-@Composable
-private fun Pillars(modifier: Modifier = Modifier) {
-    val sky = LocalSky.current
-    Canvas(modifier) {
-        val u = size.minDimension / 72f
-        drawCircle(sky.ink.copy(alpha = 0.22f), size.minDimension / 2 - 1.5f * u, style = Stroke(1.2f * u))
-        val tops = listOf(54f, 46f, 38f, 46f, 54f)
-        tops.forEachIndexed { i, top ->
-            val x = (36f + (i - 2) * 9f - 3f) * u
-            val y0 = (top - 19.5f) * u
-            val y1 = (73f - 19.5f) * u
-            drawRoundRect(sky.ink, Offset(x, y0), Size(6f * u, 6f * u), CornerRadius(3f * u))
-            drawRect(sky.ink, Offset(x, y0 + 3f * u), Size(6f * u, y1 - y0 - 3f * u))
-        }
+        Spacer(Modifier.height(20.dp))
     }
 }
 
@@ -306,33 +267,20 @@ private fun PlaceStep(ar: Boolean, selected: LocationPreset?, onPick: (LocationP
     }
     Column(Modifier.fillMaxSize()) {
         Header(
-            if (ar) "أين أنت؟" else "Where are you?",
+            // The answer takes the question's place.
+            selected?.let { LocationPresets.getLocalizedName(it.name, lang) } ?: if (ar) "أين أنت؟" else "Where are you?",
             if (ar) "لحساب مواقيت الصلاة في مدينتك." else "To work out the prayer times for your city.",
         )
         CurrentLocationButton(lang = lang, onLocationResolved = onPick)
         Spacer(Modifier.height(12.dp))
 
-        if (selected != null) {
-            GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 22.dp, tint = 1.5f) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Check, null, tint = sky.ink, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(10.dp))
-                    Text(
-                        LocationPresets.getLocalizedName(selected.name, lang),
-                        color = sky.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-        }
-
         Text(
             if (ar) "أو اختر مدينتك" else "Or choose your city",
-            color = sky.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+            color = sky.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
         )
-        GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 24.dp, tint = 0.8f) {
-            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Search, null, tint = sky.inkSoft, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Box(Modifier.weight(1f)) {
@@ -345,15 +293,25 @@ private fun PlaceStep(ar: Boolean, selected: LocationPreset?, onPick: (LocationP
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        GlassPanel(Modifier.fillMaxWidth().weight(1f), cornerRadius = 26.dp, tint = 0.7f) {
-            LazyColumn(Modifier.fillMaxSize().padding(vertical = 6.dp)) {
+        GlassDivider()
+        // The list sinks into the ground instead of being cut off above the button.
+        Box(
+            Modifier.fillMaxWidth().weight(1f).drawWithContent {
+                drawContent()
+                val edge = 44.dp.toPx()
+                drawRect(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(listOf(sky.ground.copy(alpha = 0f), sky.ground), size.height - edge, size.height),
+                    Offset(0f, size.height - edge), Size(size.width, edge),
+                )
+            },
+        ) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 6.dp, bottom = 44.dp)) {
                 items(shown) { p ->
                     val on = selected?.name == p.name
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 50.dp)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(p) }
-                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
@@ -381,7 +339,6 @@ private fun ReminderStep(
     onSound: (String) -> Unit,
     behavior: String,
     onBehavior: (String) -> Unit,
-    onAllow: () -> Unit,
 ) {
     val sky = LocalSky.current
     val context = LocalContext.current
@@ -417,43 +374,26 @@ private fun ReminderStep(
 
     Column(Modifier.fillMaxSize()) {
         Header(
-            if (ar) "التذكير بالصلاة" else "Prayer reminders",
+            if (ar) "التذكيرات" else "Reminders",
             if (ar) "ينبّهك عِمران عند كل صلاة، دون أن يرسل شيئًا إلى أي مكان." else "Emran tells you at each prayer, and sends nothing anywhere.",
         )
         if (!granted) {
-            Spacer(Modifier.weight(1f))
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    Modifier.size(96.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.12f)),
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Default.Notifications, null, tint = sky.ink, modifier = Modifier.size(44.dp)) }
-                Spacer(Modifier.height(20.dp))
-                BigButton(if (ar) "السماح بالإشعارات" else "Allow notifications", enabled = true, onClick = onAllow)
-                if (asked) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        if (ar) "لم يُسمح بها. يمكنك تفعيلها لاحقًا من إعدادات الهاتف." else "Not allowed. You can turn them on later in the phone's settings.",
-                        color = sky.inkSoft, fontSize = 13.sp, textAlign = TextAlign.Center,
-                    )
-                }
-            }
-            Spacer(Modifier.weight(1.4f))
+            if (asked) Text(
+                if (ar) "لم يُسمح بها. يمكنك تفعيلها لاحقًا من إعدادات الهاتف." else "Not allowed. You can turn them on later in the phone's settings.",
+                color = sky.ink, fontSize = 17.sp, lineHeight = 26.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            )
         } else {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             Text(
                 if (ar) "اختر صوت الأذان" else "Choose the adhan",
-                color = sky.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = sky.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
             )
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth()) {
                 ADHAN_CHOICES.forEach { v ->
                     val on = sound == v.key
-                    GlassPanel(
-                        Modifier.fillMaxWidth()
-                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSound(v.key) },
-                        cornerRadius = 24.dp, tint = if (on) 1.9f else 0.75f,
-                    ) {
-                        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.fillMaxWidth().pressRow({ onSound(v.key) })) {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 if (ar) v.ar else v.en, color = if (on) sky.ink else sky.inkSoft, fontSize = 17.sp,
                                 fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.weight(1f),
@@ -476,7 +416,7 @@ private fun ReminderStep(
             Spacer(Modifier.height(18.dp))
             Text(
                 if (ar) "كيف يصلك الأذان؟" else "How should the adhan reach you?",
-                color = sky.inkSoft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                color = sky.inkSoft, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
             )
             val opts = listOf(
@@ -496,7 +436,7 @@ private fun ReminderStep(
                     "wake" -> if (ar) "أذان الفجر كاملًا بصوت المنبّه حتى لو كان الهاتف صامتًا. غيّره لاحقًا من الإعدادات." else "Fajr plays in full at alarm volume, even on silent. Change it any time in Settings."
                     else -> if (ar) "يتبع الأذان صوت إشعارات هاتفك ووضع الصامت وعدم الإزعاج." else "The adhan follows your phone's notification volume, silent mode and Do Not Disturb."
                 },
-                color = sky.inkSoft, fontSize = 13.sp,
+                color = sky.inkSoft, fontSize = 14.sp,
                 modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 8.dp),
             )
             }
@@ -519,22 +459,10 @@ private fun ReviewStep(
     val sky = LocalSky.current
     val lang = if (ar) "ar" else "en"
     var dialog by remember { mutableStateOf<String?>(null) }
-    val pop by animateFloatAsState(1f, tween(500), label = "pop")
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Spacer(Modifier.weight(0.6f))
-        Box(
-            Modifier.size(84.dp).clip(CircleShape).background(sky.ink.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Default.Check, null, tint = sky.ink, modifier = Modifier.size((40 * pop).dp)) }
-        Spacer(Modifier.height(18.dp))
-        Text(if (ar) "كل شيء جاهز" else "You're all set", color = sky.ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (ar) "يمكنك تغيير أي شيء لاحقًا من الإعدادات." else "You can change any of this later in Settings.",
-            color = sky.inkSoft, fontSize = 15.sp, textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(26.dp))
-        GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 26.dp, tint = 0.8f) {
+    Column(Modifier.fillMaxSize()) {
+        Header(if (ar) "كل شيء جاهز" else "You're all set", if (ar) "يمكنك تغيير أي شيء لاحقًا من الإعدادات." else "You can change any of this later in Settings.")
+        Spacer(Modifier.weight(1f))
+        Column(Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                 ReviewRow(if (ar) "المدينة" else "City", location?.let { LocationPresets.getLocalizedName(it.name, lang) } ?: "—", false) {}
                 ReviewRow(if (ar) "طريقة الحساب" else "Calculation", METHODS.first { it.first == method }.let { if (ar) it.third else it.second }, true) { dialog = "method" }
@@ -546,7 +474,7 @@ private fun ReviewStep(
                 ) {}
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.height(16.dp))
     }
     when (dialog) {
         "method" -> ChoiceDialog(
@@ -568,12 +496,12 @@ private fun ReviewRow(label: String, value: String, editable: Boolean, onClick: 
     Row(
         Modifier.fillMaxWidth().heightIn(min = 54.dp)
             .then(if (editable) Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick) else Modifier)
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .padding(horizontal = 4.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, color = sky.inkSoft, fontSize = 14.sp, modifier = Modifier.width(96.dp))
         Text(value, color = sky.ink, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (editable) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, null, tint = sky.inkSoft, modifier = Modifier.size(20.dp))
+        if (editable) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = sky.inkSoft, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -581,12 +509,20 @@ private fun ReviewRow(label: String, value: String, editable: Boolean, onClick: 
 
 @Composable
 private fun Header(title: String, sub: String) {
-    val sky = LocalSky.current
-    Column(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 16.dp)) {
-        Text(title, color = sky.ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(sub, color = sky.inkSoft, fontSize = 15.sp, lineHeight = 21.sp)
+    val open = io.github.sammynashed.emran.ui.design.LocalOpenSky.current
+    // Tall enough for the question to stay in the sky and whatever follows to start on the ground.
+    Column(Modifier.fillMaxWidth().heightIn(min = 216.dp).padding(horizontal = 4.dp).padding(top = 22.dp, bottom = 20.dp)) {
+        Text(title, color = open.ink, fontSize = cappedSp(40f, 1.1f), lineHeight = cappedSp(52f, 1.1f), fontWeight = FontWeight.Light, maxLines = 2)
+        Text(sub, color = open.ink, fontSize = 17.sp, lineHeight = 25.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(top = 4.dp))
     }
+}
+
+@Composable
+private fun QuietAction(label: String, onClick: () -> Unit) {
+    Box(
+        Modifier.heightIn(min = 48.dp).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick).padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
+    ) { Text(label, color = LocalSky.current.ink, fontSize = 16.sp) }
 }
 
 @Composable

@@ -166,7 +166,7 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "كيف يصلك" else "HOW IT PLAYS")
+                GlassSectionLabel(if (ar) "كيف يصلك" else "How it plays")
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.Vibration,
@@ -194,7 +194,7 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "قبل الأذان" else "BEFORE THE ADHAN")
+                GlassSectionLabel(if (ar) "قبل الأذان" else "Before the adhan")
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.Timer,
@@ -206,7 +206,7 @@ fun AdhanBehaviorScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> 
                 }
 
                 Spacer(Modifier.height(Space.md))
-                GlassSectionLabel(if (ar) "الفجر" else "FAJR")
+                GlassSectionLabel(if (ar) "الفجر" else "Fajr")
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.WbTwilight,

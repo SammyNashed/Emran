@@ -75,7 +75,7 @@ fun AlertsGuide(ar: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) 
             ) {
                 Text(
                     if (ar) "خطوة أخيرة صغيرة" else "One last small step",
-                    color = sky.ink, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+                    color = sky.ink, fontSize = 34.sp, lineHeight = 44.sp, fontWeight = FontWeight.Light,
                 )
                 Text(
                     if (ar) "هاتفك يحاول توفير البطارية بإيقاف التطبيقات التي لم تفتحها منذ فترة. إذا حدث هذا لِعمران فقد لا يُسمع الأذان. تحتاج دقيقة واحدة فقط، ومرة واحدة."
@@ -84,8 +84,9 @@ fun AlertsGuide(ar: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) 
                 )
 
                 if (oem != null) {
-                    GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 26.dp, tint = 0.8f) {
-                        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    io.github.sammynashed.emran.ui.design.GlassDivider()
+                    Column(Modifier.fillMaxWidth()) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(oem.title(ar), color = sky.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                                 if (done) Icon(Icons.Default.Check, null, tint = sky.ink, modifier = Modifier.size(22.dp))
@@ -105,8 +106,9 @@ fun AlertsGuide(ar: Boolean, onDone: () -> Unit, modifier: Modifier = Modifier) 
                 }
 
                 // Every phone: don't limit Emran's battery. One system question, one tap.
-                GlassPanel(Modifier.fillMaxWidth(), cornerRadius = 26.dp, tint = 0.7f) {
-                    Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                io.github.sammynashed.emran.ui.design.GlassDivider()
+                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 if (ar) "لا تقيّد بطارية عِمران" else "Don't limit Emran's battery",

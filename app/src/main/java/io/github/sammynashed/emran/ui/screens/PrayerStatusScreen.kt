@@ -155,15 +155,15 @@ private fun StatusMock(content: PrayerStatus.Content, ar: Boolean, snap: PrayerS
     val left = snap?.let { ((it.times[it.next] - System.currentTimeMillis()) / 1000).coerceAtLeast(0) } ?: 8049L
     val timer = "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60)
     val ink = Color.White
-    val soft = Color(0xFFB8B8C4)
-    val accent = Color(0xFFFF9A3D)
+    val soft = Color(0xFFB4C4C1)
+    val accent = io.github.sammynashed.emran.ui.design.EmranSun
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF2A2C33))
+        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF233433))
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(Color(0xFF7C7CF0)))
+            Box(Modifier.size(14.dp).clip(CircleShape).background(io.github.sammynashed.emran.ui.design.EmranMist))
             Spacer(Modifier.width(7.dp))
             Text(if (ar) "عِمران" else "Emran", color = soft, fontSize = 11.sp)
         }

@@ -60,8 +60,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.sammynashed.emran.service.FloatingDhikr
-import io.github.sammynashed.emran.ui.design.EmranIndigo
-import io.github.sammynashed.emran.ui.design.EmranOrange
+import io.github.sammynashed.emran.ui.design.EmranMist
+import io.github.sammynashed.emran.ui.design.EmranSun
 import io.github.sammynashed.emran.ui.design.drawEmranMark
 import io.github.sammynashed.emran.ui.theme.InterFontFamily
 import io.github.sammynashed.emran.ui.theme.ReadexFontFamily
@@ -145,9 +145,9 @@ fun FloatingDhikrCard(
     val barBrush = when {
         accent != null -> Brush.horizontalGradient(listOf(accent, accent.copy(alpha = 0.55f)))
         paper -> Brush.horizontalGradient(listOf(GOLD, GOLD.copy(alpha = 0.5f)))
-        else -> Brush.horizontalGradient(listOf(EmranIndigo, EmranOrange))
+        else -> Brush.horizontalGradient(listOf(EmranMist, EmranSun))
     }
-    val glowColor = accent ?: EmranIndigo
+    val glowColor = accent ?: EmranMist
     val shadowText = if (minimal) Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, 2f), 12f) else null
 
     val breathe = rememberInfiniteTransition(label = "breathe")
@@ -169,7 +169,7 @@ fun FloatingDhikrCard(
             .shadow((14 + 10 * held).dp, CARD_SHAPE, ambientColor = glowColor.copy(alpha = 0.5f), spotColor = Color.Black)
             .clip(CARD_SHAPE)
             .background(CARD_BG)
-            .background(Brush.verticalGradient(listOf(glowColor.copy(alpha = 0.16f), (accent ?: EmranOrange).copy(alpha = 0.10f))))
+            .background(Brush.verticalGradient(listOf(glowColor.copy(alpha = 0.16f), (accent ?: EmranSun).copy(alpha = 0.10f))))
             .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(alpha = 0.26f + 0.2f * held), Color.White.copy(alpha = 0.05f))), CARD_SHAPE)
             .drawWithContent {
                 drawContent()
@@ -247,7 +247,7 @@ fun FloatingDhikrCard(
                             Text(
                                 if (ar) "عِمران · ذِكْر" else "Emran · Dhikr",
                                 color = inkSoft, fontSize = (11 * k).sp, fontWeight = FontWeight.Medium,
-                                fontFamily = if (ar) ReadexFontFamily else InterFontFamily,
+                                fontFamily = ReadexFontFamily,
                                 style = TextStyle(shadow = shadowText),
                             )
                             Spacer(Modifier.height(2.dp))
@@ -267,7 +267,7 @@ fun FloatingDhikrCard(
                                 Spacer(Modifier.height(3.dp))
                                 Text(
                                     src, color = inkFaint, fontSize = (10.5 * k).sp, lineHeight = (15 * k).sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                                    fontFamily = if (ar) ReadexFontFamily else InterFontFamily,
+                                    fontFamily = ReadexFontFamily,
                                     style = TextStyle(shadow = shadowText),
                                 )
                             }

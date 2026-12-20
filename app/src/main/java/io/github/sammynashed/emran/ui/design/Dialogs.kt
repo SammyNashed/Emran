@@ -46,12 +46,9 @@ import androidx.compose.ui.window.DialogProperties
 import io.github.sammynashed.emran.ui.components.EmranDialog
 import io.github.sammynashed.emran.ui.localization.Text
 
-/** The paper of a dialog: deep navy under a dark sky, soft white under a bright one. */
+/** The paper of a dialog: the ground's own colour, a step lighter. Solid, so nothing shows through. */
 @Composable
-fun dialogPanelColor(): Color {
-    val sky = LocalSky.current
-    return lerp(Color(0xFF0D1828), Color(0xFFF1F6FC), sky.darkInk)
-}
+fun dialogPanelColor(): Color = LocalSky.current.sheet
 
 /**
  * A calm dialog in the language of the rest of the app: a rounded pane that follows the sky
@@ -71,7 +68,7 @@ fun GlassDialog(
 ) {
     val sky = LocalSky.current
     val panel = dialogPanelColor()
-    val shape = RoundedCornerShape(32.dp)
+    val shape = RoundedCornerShape(28.dp)
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 320f)) }
 
@@ -91,18 +88,8 @@ fun GlassDialog(
                     scaleX = sc; scaleY = sc
                 }
                 .clip(shape)
-                .background(panel.copy(alpha = 0.97f))
-                .border(1.dp, sky.ink.copy(alpha = 0.16f), shape)
-                .drawBehind {
-                    // A little light falling from the top edge.
-                    drawRect(
-                        Brush.verticalGradient(
-                            listOf(sky.ink.copy(alpha = 0.07f), Color.Transparent),
-                            startY = 0f, endY = size.height * 0.35f,
-                        ),
-                    )
-                }
-                .padding(horizontal = 22.dp, vertical = 22.dp),
+                .background(panel)
+                .padding(horizontal = 24.dp, vertical = 24.dp),
         ) {
             Text(title, color = sky.ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             if (subtitle != null) {

@@ -596,11 +596,22 @@ fun QuranScreen(
                 val bookmarkedChapterId by viewModel.bookmarkedChapterId.collectAsState()
                 val khatmah by viewModel.khatmah.collectAsState()
                 LaunchedEffect(Unit) { viewModel.refreshKhatmah() }
+                // The printed page the reader stopped on: the surah's first page plus the pages turned since.
+                val stopped by viewModel.bookmarkedScrollPos.collectAsState()
+                val whole by viewModel.isContinuousMode.collectAsState()
+                val pageContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
+                val resumePage by androidx.compose.runtime.produceState<Int?>(null, bookmarkedChapterId, stopped, whole) {
+                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        if (whole) stopped + 1
+                        else bookmarkedChapterId.takeIf { it > 0 }?.let { io.github.sammynashed.emran.tajweed.MushafLayout.pageOf(pageContext, it, 1) }?.let { (it + stopped).coerceAtMost(604) }
+                    }
+                }
                 QuranHomePage(
                     lang = lang,
                     chapters = state.chapters,
                     resumeChapter = state.chapters.find { it.id == bookmarkedChapterId },
                     khatmah = khatmah,
+                    resumePage = resumePage,
                     onOpenPlayer = onOpenPlayer,
                     onOpenSaved = onOpenSaved,
                     onOpenReciters = onOpenReciters,

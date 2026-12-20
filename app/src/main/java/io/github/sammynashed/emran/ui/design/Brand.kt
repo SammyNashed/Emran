@@ -13,53 +13,53 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-val EmranIndigo = Color(0xFF6366F1)
-val EmranOrange = Color(0xFFF97316)
-private val TILE = Color(0xFF0A0A0A)
+/** Emran's own colours, all from the valley: its pines, its haze, its light. */
+val EmranPine = Color(0xFF123B34)
+val EmranMist = Color(0xFF8FC0BA)
+val EmranSun = Color(0xFFF6DC9C)
 
-/** The icon's pillars in its 108-unit grid: left edge and top. All are 6 wide and end at 73. */
-val EMRAN_PILLARS = listOf(31f to 51f, 41f to 43f, 51f to 35f, 61f to 43f, 71f to 51f)
+/** The dark the app opens from: the middle of the icon's tile. */
+val EmranGround = Color(0xFF0E2E29)
 
 /**
- * Emran's launcher icon, drawn: dark tile, five pillars fading indigo to orange.
- * [rise] (one value per pillar, 1 = full height) lets the splash animate the same drawing.
- * Returns the pillars' outline, so a caller can light them (the splash's sweep).
+ * The icon's pillars in its 108-unit grid: left edge and top. All are 6 wide and end at 73.
+ * This shape is Emran's identity since v1: recolour it if ever needed, never redraw it.
  */
-fun DrawScope.drawEmranMark(center: Offset, tilePx: Float, rise: (Int) -> Float = { 1f }): Path {
-    val tl = Offset(center.x - tilePx / 2f, center.y - tilePx / 2f)
-    val corner = CornerRadius(tilePx * 0.27f)
-    val tileSize = Size(tilePx, tilePx)
-    drawRoundRect(TILE, tl, tileSize, corner)
-    drawRoundRect(
-        Brush.verticalGradient(listOf(EmranIndigo.copy(alpha = 0.16f), EmranOrange.copy(alpha = 0.16f)), tl.y, tl.y + tilePx),
-        tl, tileSize, corner,
-    )
-    drawRoundRect(Color.White.copy(alpha = 0.16f), tl, tileSize, corner, style = Stroke(1.dp.toPx()))
+val EMRAN_PILLARS = listOf(31f to 51f, 41f to 43f, 51f to 35f, 61f to 43f, 71f to 51f)
 
-    // Map the icon's visible 72-unit square (18..90) onto the tile.
-    val k = tilePx / 72f
-    fun x(v: Float) = tl.x + (v - 18f) * k
-    fun y(v: Float) = tl.y + (v - 18f) * k
-    val pillars = Path()
+/** The five pillars alone, [k] pixels to the grid's unit, the grid's middle (54, 54) on [center]. */
+fun DrawScope.drawPillars(center: Offset, k: Float, alpha: Float = 1f, rise: (Int) -> Float = { 1f }) {
     EMRAN_PILLARS.forEachIndexed { i, (left, top) ->
         val p = rise(i)
         if (p <= 0.001f) return@forEachIndexed
-        val bottom = y(73f)
-        val h = (bottom - y(top)) * p
+        val bottom = center.y + (73f - 54f) * k
+        val full = bottom - (73f - top) * k
+        val h = (73f - top) * k * p
         // Volume holds: taller than full gets thinner, shorter (a rebound) gets wider.
         val w = 6f * k * (1f - 0.9f * (p - 1f)).coerceIn(0.86f, 1.14f)
-        val cx = x(left + 3f)
+        val cx = center.x + (left + 3f - 54f) * k
         val r = CornerRadius(w / 2f)
-        pillars.addRoundRect(
-            RoundRect(Rect(cx - w / 2f, bottom - h, cx + w / 2f, bottom), topLeft = r, topRight = r),
+        drawPath(
+            Path().apply { addRoundRect(RoundRect(Rect(cx - w / 2f, bottom - h, cx + w / 2f, bottom), topLeft = r, topRight = r)) },
+            Brush.verticalGradient(listOf(EmranMist, EmranSun), full, bottom), alpha = alpha,
         )
     }
-    drawPath(pillars, Brush.verticalGradient(listOf(EmranIndigo, EmranOrange), y(35f), y(73f)))
-    return pillars
+}
+
+/**
+ * Emran's launcher icon, drawn: the pine tile and its five pillars.
+ * [rise] (one value per pillar, 1 = full height) lets the player move them with the recitation.
+ */
+fun DrawScope.drawEmranMark(center: Offset, tilePx: Float, rise: (Int) -> Float = { 1f }) {
+    val tl = Offset(center.x - tilePx / 2f, center.y - tilePx / 2f)
+    drawRoundRect(
+        Brush.verticalGradient(listOf(EmranPine, Color(0xFF081D1B)), tl.y, tl.y + tilePx),
+        tl, Size(tilePx, tilePx), CornerRadius(tilePx * 0.25f),
+    )
+    drawPillars(center, tilePx / 72f, rise = rise)
 }
 
 /** The icon as a still mark, for About and similar places. */
