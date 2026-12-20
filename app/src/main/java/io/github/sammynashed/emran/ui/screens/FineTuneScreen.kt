@@ -459,6 +459,29 @@ fun FineTuneScreen(
                             },
                         )
                         GlassDivider()
+                        // Local moon sighting can be a day off Umm al-Qura: everything Hijri in the app follows this.
+                        SettingsRow(
+                            icon = Icons.Outlined.NightsStay,
+                            minHeight = 50.dp,
+                            title = if (ar) "التاريخ الهجري" else "Hijri date",
+                            onClick = null,
+                            trailing = {
+                                var adj by remember { mutableStateOf(io.github.sammynashed.emran.data.HijriAdjust.days) }
+                                GlassSegmented(
+                                    options = listOf("-1" to (if (ar) "−١" else "−1"), "0" to (if (ar) "٠" else "0"), "1" to (if (ar) "+١" else "+1"))
+                                        .let { if (ar) it.reversed() else it },
+                                    selectedKey = adj.toString(),
+                                    onSelect = {
+                                        adj = it.toInt()
+                                        io.github.sammynashed.emran.data.HijriAdjust.set(context, adj)
+                                        io.github.sammynashed.emran.service.AdhkarReminders.scheduleAll(context)
+                                        updateScope.launch { runCatching { io.github.sammynashed.emran.glance.WidgetUpdater.updateAllWidgets(context.applicationContext) } }
+                                    },
+                                    modifier = Modifier.width(segW(150)),
+                                )
+                            },
+                        )
+                        GlassDivider()
                         SettingsRow(
                             icon = androidx.compose.material.icons.Icons.Default.Storage,
                             minHeight = 50.dp,

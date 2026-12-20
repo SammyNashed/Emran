@@ -78,11 +78,11 @@ private val OCCASIONS = listOf(
     Occasion("عيد الأضحى", "Eid al-Adha", 12, 10),
 )
 
-private fun hijriOn(year: Int, month: Int, day: Int): LocalDate = LocalDate.from(HijrahDate.of(year, month, day))
+private fun hijriOn(year: Int, month: Int, day: Int): LocalDate = io.github.sammynashed.emran.data.HijriAdjust.gregorian(HijrahDate.of(year, month, day))
 
 /** The next time [month]/[day] comes round, today included, as a date. */
 private fun nextOccurrence(today: LocalDate, month: Int, day: Int): LocalDate {
-    val year = HijrahDate.from(today).get(ChronoField.YEAR)
+    val year = io.github.sammynashed.emran.data.HijriAdjust.hijri(today).get(ChronoField.YEAR)
     val thisYear = hijriOn(year, month, day)
     return if (!thisYear.isBefore(today)) thisYear else hijriOn(year + 1, month, day)
 }
@@ -106,7 +106,7 @@ fun CalendarScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> Unit)
     // With a big system font the page cannot fit one screen: it scrolls (and the month rows get a fixed height).
     val big = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
     val huge = androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.6f
-    val hToday = remember(today) { HijrahDate.from(today) }
+    val hToday = remember(today) { io.github.sammynashed.emran.data.HijriAdjust.hijri(today) }
     val shown = remember(hToday, monthOffset) { hToday.plus(monthOffset.toLong(), ChronoUnit.MONTHS).with(ChronoField.DAY_OF_MONTH, 1) }
     fun fmt(pattern: String, d: java.time.chrono.ChronoLocalDate) = DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(std).format(d)
 
@@ -114,7 +114,11 @@ fun CalendarScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> Unit)
         Column(Modifier.fillMaxSize().padding(horizontal = Space.screen).padding(bottom = 112.dp)) {
             ScreenHeader(
                 title = if (ar) "التقويم" else "Calendar",
-                subtitle = if (ar) "أم القرى · قد يختلف يوماً" else "Umm al-Qura \u00B7 \u00B11 day",
+                subtitle = when (io.github.sammynashed.emran.data.HijriAdjust.days) {
+                    0 -> if (ar) "أم القرى · قد يختلف يوماً" else "Umm al-Qura \u00B7 \u00B11 day"
+                    1 -> if (ar) "أم القرى + يوم" else "Umm al-Qura + 1 day"
+                    else -> if (ar) "أم القرى − يوم" else "Umm al-Qura \u2212 1 day"
+                },
                 onBack = onBack,
                 // Which date leads, here and on the icon: the Gregorian day (default) or the Hijri one.
                 actions = {
@@ -177,7 +181,7 @@ fun CalendarScreen(viewModel: PrayerViewModel, lang: String, onBack: () -> Unit)
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                     Text(fmt("MMMM y", shown), color = sky.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                                    val a = LocalDate.from(shown)
+                                    val a = io.github.sammynashed.emran.data.HijriAdjust.gregorian(shown)
                                     val b = a.plusDays(shown.lengthOfMonth() - 1L)
                                     val range = if (a.month == b.month) DateTimeFormatter.ofPattern("MMMM y", locale).format(a)
                                     else DateTimeFormatter.ofPattern("MMM", locale).format(a) + " – " + DateTimeFormatter.ofPattern("MMM y", locale).format(b)
@@ -278,7 +282,7 @@ private fun MonthGrid(first: HijrahDate, today: LocalDate, ar: Boolean, locale: 
     val sky = LocalSky.current
     val week = listOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY, DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)
     val arNames = listOf("سبت", "أحد", "اثنين", "ثلاثاء", "أربعاء", "خميس", "جمعة")
-    val start = LocalDate.from(first)
+    val start = io.github.sammynashed.emran.data.HijriAdjust.gregorian(first)
     val lead = week.indexOf(start.dayOfWeek)
     val len = first.lengthOfMonth()
     val rows = (lead + len + 6) / 7

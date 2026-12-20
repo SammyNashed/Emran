@@ -217,7 +217,7 @@ object WidgetArt {
 
     private fun hijri(state: EmranWidgetState): Triple<Int, Int, Int> {
         if (state.hijriDay != null && state.hijriMonth != null && state.hijriYear != null) return Triple(state.hijriDay, state.hijriMonth, state.hijriYear)
-        val h = HijrahDate.from(today(state))
+        val h = io.github.sammynashed.emran.data.HijriAdjust.hijri(today(state))
         return Triple(h.get(ChronoField.DAY_OF_MONTH), h.get(ChronoField.MONTH_OF_YEAR), h.get(ChronoField.YEAR))
     }
 
@@ -462,7 +462,7 @@ object WidgetArt {
     /** The Hijri month as dots, today glowing, and how far into the month we are. */
     private fun hijriMonth(ctx: Context, c: Canvas, s: EmranWidgetState, w: Int, h: Int, d: Float, ar: Boolean) {
         val (hd, hmn, _) = hijri(s)
-        val len = runCatching { HijrahDate.from(today(s)).lengthOfMonth() }.getOrDefault(30)
+        val len = runCatching { io.github.sammynashed.emran.data.HijriAdjust.hijri(today(s)).lengthOfMonth() }.getOrDefault(30)
         val pad = 16 * d
         val title = if (ar) MONTHS_AR[hmn - 1] else MONTHS_EN[hmn - 1]
         val pct = digits("${(hd * 100 / len)}%", ar)
@@ -547,10 +547,10 @@ object WidgetArt {
 
     /** The nearest occasion from today (today included), and how many days until it. */
     private fun nextOccasion(today: LocalDate): Pair<Occasion, Long> {
-        val h = HijrahDate.from(today)
+        val h = io.github.sammynashed.emran.data.HijriAdjust.hijri(today)
         val y = h.get(ChronoField.YEAR)
         return OCCASIONS.flatMap { o ->
-            listOf(y, y + 1).mapNotNull { yy -> runCatching { LocalDate.from(HijrahDate.of(yy, o.month, o.day)) }.getOrNull()?.let { o to it } }
+            listOf(y, y + 1).mapNotNull { yy -> runCatching { io.github.sammynashed.emran.data.HijriAdjust.gregorian(HijrahDate.of(yy, o.month, o.day)) }.getOrNull()?.let { o to it } }
         }.filter { !it.second.isBefore(today) }
             .minByOrNull { it.second }
             ?.let { (o, date) -> o to java.time.temporal.ChronoUnit.DAYS.between(today, date) }

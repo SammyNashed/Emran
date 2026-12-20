@@ -77,7 +77,7 @@ class PrayerWidgetStateProvider(private val context: Context) {
         var hijriMonth: Int? = null
         var hijriYear: Int? = null
         try {
-            val hijrahDate = HijrahDate.from(today)
+            val hijrahDate = io.github.sammynashed.emran.data.HijriAdjust.also { it.ensure(context) }.hijri(today)
             hijriDay = hijrahDate.get(ChronoField.DAY_OF_MONTH)
             hijriMonth = hijrahDate.get(ChronoField.MONTH_OF_YEAR)
             hijriYear = hijrahDate.get(ChronoField.YEAR)

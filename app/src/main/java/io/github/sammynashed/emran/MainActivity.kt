@@ -80,6 +80,7 @@ class MainActivity : ComponentActivity() {
         takeUpdateFile(intent)
         io.github.sammynashed.emran.data.TimeFormat.ensureLoaded(this)
         runCatching { io.github.sammynashed.emran.service.BootReceiver.ensureDaily(applicationContext) }
+        io.github.sammynashed.emran.data.HijriAdjust.ensure(applicationContext)
         runCatching { io.github.sammynashed.emran.service.AdhkarReminders.scheduleAll(applicationContext) }
         runCatching { io.github.sammynashed.emran.service.FloatingDhikr.schedule(applicationContext) }
         runCatching { io.github.sammynashed.emran.data.update.UpdateWatch.schedule(applicationContext) }

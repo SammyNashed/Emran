@@ -92,6 +92,7 @@ object AdhkarReminders {
 
     fun scheduleAll(context: Context) {
         val app = context.applicationContext
+        io.github.sammynashed.emran.data.HijriAdjust.ensure(app)
         val am = app.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val onboarded = prefs(app).getBoolean("onboarding_completed", false)
         for (kind in Kind.values()) {
@@ -118,6 +119,7 @@ object AdhkarReminders {
     internal fun kindOf(intent: Intent): Kind? = Kind.values().firstOrNull { it.key == intent.getStringExtra(EXTRA_KIND) }
 
     internal fun notify(context: Context, kind: Kind) {
+        io.github.sammynashed.emran.data.HijriAdjust.ensure(context)
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ar = (prefs(context).getString("current_language", "en") ?: "en") == "ar"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

@@ -78,7 +78,7 @@ fun HomeScreen(
     val ayah = rememberDailyAyah(today, english = true)
     val badgeHijri by viewModel.calendarBadgeHijri.collectAsState()
     val badgeDay = remember(today, badgeHijri) {
-        if (badgeHijri) HijrahDate.from(today).get(java.time.temporal.ChronoField.DAY_OF_MONTH) else today.dayOfMonth
+        if (badgeHijri) io.github.sammynashed.emran.data.HijriAdjust.hijri(today).get(java.time.temporal.ChronoField.DAY_OF_MONTH) else today.dayOfMonth
     }
 
     var dayOffset by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }

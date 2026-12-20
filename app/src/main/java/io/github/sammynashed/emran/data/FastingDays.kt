@@ -15,7 +15,7 @@ object FastingDays {
     enum class Reason { ARAFAH, TASUA, ASHURA, WHITE_DAY, MONDAY, THURSDAY }
 
     fun reasonFor(date: LocalDate): Reason? {
-        val h = runCatching { HijrahDate.from(date) }.getOrNull() ?: return null
+        val h = runCatching { HijriAdjust.hijri(date) }.getOrNull() ?: return null
         val m = h.get(ChronoField.MONTH_OF_YEAR)
         val d = h.get(ChronoField.DAY_OF_MONTH)
         if (m == 9) return null
