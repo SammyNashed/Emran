@@ -93,6 +93,7 @@ fun HomeScreen(
     val tomorrowFajr = remember(today, pTimes) { viewModel.prayerTimesOn(today.plusDays(1)).fajr }
 
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxSize()) {
+        SupportNudgeHost()
         // Short phones and big system fonts scroll rather than clip anything.
         val short = maxHeight < 790.dp || androidx.compose.ui.platform.LocalDensity.current.fontScale >= 1.3f
         Column(

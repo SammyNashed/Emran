@@ -153,6 +153,8 @@ fun FineTuneScreen(
             showVersionDialog = false
         } else if (showAboutMenu) {
             showAboutMenu = false
+        } else if (settingsPage == "support") {
+            settingsPage = "help"
         } else if (settingsPage != null) {
             settingsPage = null
         } else {
@@ -464,6 +466,12 @@ fun FineTuneScreen(
                     }
                 }
 
+                "support" -> SettingsSubPage(
+                    title = if (ar) "ادعم عِمران" else "Support Emran",
+                    subtitle = if (ar) "مجاني وبلا إعلانات" else "Free, no ads",
+                    onBack = { settingsPage = "help" },
+                ) { SupportPageContent() }
+
                 else -> SettingsSubPage(
                     title = if (ar) "المساعدة وحول" else "Help & about",
                     subtitle = if (ar) "راسلنا، حدّث التطبيق، وتعرّف على عِمران" else "Reach us, update the app, and meet Emran",
@@ -496,6 +504,12 @@ fun FineTuneScreen(
                             )
                             GlassDivider()
                         }
+                        SettingsRow(
+                            icon = androidx.compose.material.icons.Icons.Outlined.FavoriteBorder, minHeight = 50.dp,
+                            title = if (ar) "ادعم عِمران" else "Support Emran",
+                            onClick = { settingsPage = "support" },
+                        )
+                        GlassDivider()
                         SettingsRow(
                             icon = Icons.Outlined.Info, minHeight = 50.dp,
                             title = if (ar) "حول عِمران" else "About Emran",
