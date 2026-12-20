@@ -14,6 +14,10 @@ import io.github.sammynashed.emran.service.QuranAudioService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -177,7 +181,49 @@ object QuranAudio {
     fun togglePause() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
     fun next() { controller?.let { if (it.hasNextMediaItem()) it.seekToNextMediaItem() } }
     fun previous() { controller?.let { if (it.hasPreviousMediaItem()) it.seekToPreviousMediaItem() } }
-    fun stop() { controller?.run { stop(); clearMediaItems() }; state.value = null }
+    fun stop() { cancelSleep(); controller?.run { stop(); clearMediaItems() }; state.value = null }
+
+    // ---- Sleep timer: pause after a while, or when this surah ends. The last 12 s fade out, so it never cuts a word. ----
+    /** [endsAtMs] for a timed stop, [surah] for "when this surah ends". */
+    data class Sleep(val endsAtMs: Long? = null, val surah: Int? = null)
+    val sleep = MutableStateFlow<Sleep?>(null)
+    private var sleepJob: Job? = null
+    private val sleepScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private const val FADE_MS = 12_000L
+
+    fun sleepAfterMinutes(minutes: Int) = startSleep(Sleep(endsAtMs = System.currentTimeMillis() + minutes * 60_000L))
+    fun sleepAtEndOfSurah() { val s = state.value?.surah ?: return; startSleep(Sleep(surah = s)) }
+    fun cancelSleep() {
+        sleepJob?.cancel(); sleepJob = null; sleep.value = null
+        runCatching { controllerOrNull()?.volume = 1f }
+    }
+
+    private fun startSleep(s: Sleep) {
+        sleepJob?.cancel()
+        runCatching { controllerOrNull()?.volume = 1f }
+        sleep.value = s
+        sleepJob = sleepScope.launch {
+            if (s.endsAtMs != null) {
+                while (true) {
+                    val left = s.endsAtMs - System.currentTimeMillis()
+                    if (left <= 0) break
+                    if (left <= FADE_MS) runCatching { controllerOrNull()?.volume = (left.toFloat() / FADE_MS).coerceIn(0f, 1f) }
+                    delay(if (left <= FADE_MS) 150 else minOf(left - FADE_MS, 1_000))
+                }
+            } else {
+                // Ends when another surah starts, the queue runs out, or a repeated surah wraps back to its start.
+                var last = Int.MIN_VALUE
+                state.first { n ->
+                    val done = n == null || n.surah != s.surah || (last > 0 && n.ayah in 0 until last) ||
+                        (!n.playing && controllerOrNull()?.playbackState == Player.STATE_ENDED)
+                    if (n != null) last = n.ayah
+                    done
+                }
+            }
+            runCatching { controllerOrNull()?.pause(); controllerOrNull()?.volume = 1f }
+            sleep.value = null
+        }
+    }
 
     // ---- Lengths, so the seekbar can span a whole surah rather than one ayah. ----
 

@@ -1,5 +1,6 @@
 package io.github.sammynashed.emran.ui.screens
 
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -168,6 +169,10 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
     }
     var showQueue by remember { mutableStateOf(false) }
     var showRepeat by remember { mutableStateOf(false) }
+    var showSleep by remember { mutableStateOf(false) }
+    val sleep by QuranAudio.sleep.collectAsState()
+    var clock by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(sleep) { while (sleep?.endsAtMs != null) { clock = System.currentTimeMillis(); kotlinx.coroutines.delay(1_000) } }
 
     // A player is a screen of its own: the dock steps aside (Back leaves), and it all fits on one page.
     val dockVisible = io.github.sammynashed.emran.LocalDockVisible.current
@@ -185,6 +190,7 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
             onBack = onBack,
             actions = {
                 // Ends the recitation for good: the queue is cleared and the notification goes.
+                if (now != null) GlassIconButton(Icons.Outlined.Bedtime, if (ar) "مؤقّت النوم" else "Sleep timer", { showSleep = true })
                 if (now != null) GlassIconButton(Icons.Filled.Stop, if (ar) "إيقاف التلاوة" else "Stop the recitation", { QuranAudio.stop() })
             },
         )
@@ -247,6 +253,23 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
             }
         }
 
+        // The sleep timer, said plainly while it runs; tapping it opens the choices again.
+        sleep?.let { sl ->
+            val text = if (sl.endsAtMs != null) {
+                val mins = ((sl.endsAtMs - clock + 59_999) / 60_000).coerceAtLeast(1)
+                if (ar) "تتوقف التلاوة بعد $mins د" else "Stops in $mins min"
+            } else (if (ar) "تتوقف التلاوة بانتهاء السورة" else "Stops when the surah ends")
+            Row(
+                Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(14.dp)).background(sky.ink.copy(alpha = 0.08f))
+                    .clickable { showSleep = true }.padding(horizontal = 12.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Outlined.Bedtime, null, tint = sky.ink, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(text, color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         // The stretch being repeated, marked on the bar.
         val loop = when {
             total <= 0 || lengths.isEmpty() -> null
@@ -287,6 +310,28 @@ private fun QuranPlayerContent(onBack: () -> Unit, modifier: Modifier) {
                 SideButton(Icons.AutoMirrored.Filled.FormatListBulleted, if (ar) "القائمة" else "Queue", active = false) { showQueue = true }
             }
         }
+    }
+
+    if (showSleep) {
+        val key = when { sleep == null -> "off"; sleep?.surah != null -> "surah"; else -> "" }
+        io.github.sammynashed.emran.ui.design.ChoiceDialog(
+            title = if (ar) "مؤقّت النوم" else "Sleep timer",
+            subtitle = if (ar) "تخفت التلاوة رويدًا ثم تتوقف" else "The recitation fades out gently, then pauses",
+            options = listOf(
+                "off" to (if (ar) "بلا مؤقّت" else "Off"),
+                "15" to (if (ar) "بعد ١٥ دقيقة" else "In 15 minutes"),
+                "30" to (if (ar) "بعد ٣٠ دقيقة" else "In 30 minutes"),
+                "45" to (if (ar) "بعد ٤٥ دقيقة" else "In 45 minutes"),
+                "60" to (if (ar) "بعد ساعة" else "In 1 hour"),
+                "surah" to (if (ar) "بانتهاء السورة" else "When the surah ends"),
+            ),
+            selectedKey = key,
+            onPick = {
+                when (it) { "off" -> QuranAudio.cancelSleep(); "surah" -> QuranAudio.sleepAtEndOfSurah(); else -> QuranAudio.sleepAfterMinutes(it.toInt()) }
+                showSleep = false
+            },
+            onDismiss = { showSleep = false },
+        )
     }
 
     if (showRepeat) {

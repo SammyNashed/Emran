@@ -24,16 +24,20 @@ object AdhkarReminders {
     enum class Kind(val key: String, val defaultMinute: Int, val requestCode: Int, val fridayOnly: Boolean = false) {
         MORNING("morning", 7 * 60, 7101),
         EVENING("evening", 21 * 60, 7102),
-        KAHF("kahf", 14 * 60, 7103, fridayOnly = true);
+        KAHF("kahf", 14 * 60, 7103, fridayOnly = true),
+        /** The evening before a Sunnah fast (Mon/Thu, white days, Arafah, Tasu'a/Ashura). Off until the user turns it on. */
+        FAST("fast", 20 * 60 + 30, 7104);
 
         fun title(ar: Boolean): String = when (this) {
             MORNING -> if (ar) "أذكار الصباح" else "Morning adhkar"
             EVENING -> if (ar) "أذكار المساء" else "Evening adhkar"
             KAHF -> if (ar) "سورة الكهف يوم الجمعة" else "Al-Kahf on Friday"
+            FAST -> if (ar) "صيام التطوّع" else "Sunnah fasting"
         }
     }
 
     private const val KAHF_CHANNEL = "emran_kahf_reminder"
+    private const val FAST_CHANNEL = "emran_fast_reminder"
 
     /** The hadith the Friday reminder carries, instead of a generic "time to read". */
     private const val KAHF_HADITH_AR = "«مَن قرأ سورةَ الكهفِ في يومِ الجمعةِ، أضاءَ له مِن النورِ ما بينَ الجمعتَين»"
@@ -47,7 +51,7 @@ object AdhkarReminders {
 
     private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    fun isOn(context: Context, kind: Kind): Boolean = prefs(context).getBoolean("adhkar_${kind.key}_on", true)
+    fun isOn(context: Context, kind: Kind): Boolean = prefs(context).getBoolean("adhkar_${kind.key}_on", kind != Kind.FAST)
 
     /** Minute of the day, 0..1439. */
     fun minute(context: Context, kind: Kind): Int =
@@ -69,17 +73,21 @@ object AdhkarReminders {
     )
 
     /** The next moment this reminder should ring, in the phone's own time zone, strictly after [nowMillis]. */
-    fun nextTrigger(minute: Int, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault(), fridayOnly: Boolean = false): Long {
+    fun nextTrigger(
+        minute: Int, nowMillis: Long, zone: ZoneId = ZoneId.systemDefault(), fridayOnly: Boolean = false,
+        dayOk: (LocalDate) -> Boolean = { true },
+    ): Long {
         val at = LocalTime.of(minute / 60, minute % 60)
         val today = LocalDate.now(java.time.Clock.fixed(java.time.Instant.ofEpochMilli(nowMillis), zone))
-        // The first day from today (up to a week on) that is allowed and still ahead.
-        for (i in 0..7) {
+        // The first day from today that is allowed and still ahead (40 days covers Ramadan, when the fasting reminder rests).
+        for (i in 0..40) {
             val day = today.plusDays(i.toLong())
             if (fridayOnly && day.dayOfWeek != java.time.DayOfWeek.FRIDAY) continue
+            if (!dayOk(day)) continue
             val t = day.atTime(at).atZone(zone).toInstant().toEpochMilli()
             if (t > nowMillis) return t
         }
-        return today.plusDays(8).atTime(at).atZone(zone).toInstant().toEpochMilli()
+        return today.plusDays(41).atTime(at).atZone(zone).toInstant().toEpochMilli()
     }
 
     fun scheduleAll(context: Context) {
@@ -90,7 +98,10 @@ object AdhkarReminders {
             val pi = pending(app, kind)
             am.cancel(pi)
             if (!onboarded || !isOn(app, kind)) continue
-            val at = nextTrigger(minute(app, kind), System.currentTimeMillis(), fridayOnly = kind.fridayOnly)
+            val at = nextTrigger(
+                minute(app, kind), System.currentTimeMillis(), fridayOnly = kind.fridayOnly,
+                dayOk = if (kind == Kind.FAST) ({ d -> io.github.sammynashed.emran.data.FastingDays.reasonFor(d.plusDays(1)) != null }) else ({ true }),
+            )
             try {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
@@ -123,11 +134,24 @@ object AdhkarReminders {
                 },
             )
         }
+        if (kind == Kind.FAST && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(FAST_CHANNEL, if (ar) "صيام التطوّع" else "Sunnah fasting", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = if (ar) "تذكير مساء اليوم السابق لصيام سنّة" else "A reminder the evening before a Sunnah fast"
+                },
+            )
+        }
         val morning = kind == Kind.MORNING
         val title: String
         val text: String
         val big: String
-        if (kind == Kind.KAHF) {
+        if (kind == Kind.FAST) {
+            // Checked again at fire time: if tomorrow is no longer a fast day (date or calendar moved), stay quiet.
+            val reason = io.github.sammynashed.emran.data.FastingDays.reasonFor(LocalDate.now().plusDays(1)) ?: return
+            title = io.github.sammynashed.emran.data.FastingDays.title(reason, ar)
+            text = if (ar) "صيام سنّة، إن شاء الله. لا تنسَ السحور." else "A Sunnah fast, in sha Allah. Don't forget suhoor."
+            big = text + "\n\n" + io.github.sammynashed.emran.data.FastingDays.hadith(reason, ar)
+        } else if (kind == Kind.KAHF) {
             title = if (ar) "سورة الكهف · يوم الجمعة" else "Surat al-Kahf · Friday"
             text = if (ar) KAHF_HADITH_AR else KAHF_HADITH_EN
             big = if (ar) "$KAHF_HADITH_AR\n$KAHF_SOURCE_AR\n\nاضغط لتقرأها الآن." else "$KAHF_HADITH_EN\n$KAHF_SOURCE_EN\n\nTap to read it now."
@@ -140,12 +164,12 @@ object AdhkarReminders {
         val open = Intent(context, io.github.sammynashed.emran.MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
             // Al-Kahf opens straight into the surah, in Tilawah.
-            putExtra("ROUTE", if (kind == Kind.KAHF) "quran_surah/18" else "adhkar_detail/${kind.key}")
+            if (kind != Kind.FAST) putExtra("ROUTE", if (kind == Kind.KAHF) "quran_surah/18" else "adhkar_detail/${kind.key}")
         }
         val contentIntent = PendingIntent.getActivity(
             context, kind.requestCode, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val n = NotificationCompat.Builder(context, if (kind == Kind.KAHF) KAHF_CHANNEL else CHANNEL)
+        val n = NotificationCompat.Builder(context, when (kind) { Kind.KAHF -> KAHF_CHANNEL; Kind.FAST -> FAST_CHANNEL; else -> CHANNEL })
             .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
             .setContentTitle(title)
             .setContentText(text)

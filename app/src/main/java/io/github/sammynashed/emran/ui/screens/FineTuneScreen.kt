@@ -1,5 +1,6 @@
 package io.github.sammynashed.emran.ui.screens
 
+import androidx.compose.material.icons.outlined.NoFood
 import io.github.sammynashed.emran.ui.design.GlassDialog
 
 import android.content.Intent
@@ -375,6 +376,7 @@ fun FineTuneScreen(
                                     io.github.sammynashed.emran.service.AdhkarReminders.Kind.MORNING -> Icons.Outlined.WbSunny
                                     io.github.sammynashed.emran.service.AdhkarReminders.Kind.EVENING -> Icons.Outlined.NightsStay
                                     io.github.sammynashed.emran.service.AdhkarReminders.Kind.KAHF -> Icons.AutoMirrored.Outlined.MenuBook
+                                    io.github.sammynashed.emran.service.AdhkarReminders.Kind.FAST -> Icons.Outlined.NoFood
                                 },
                                 minHeight = 50.dp,
                                 title = kind.title(ar),
