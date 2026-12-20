@@ -87,8 +87,8 @@ private fun Color.blendWith(other: Color, fraction: Float): Color {
 
 // Preset 1: Google's Material 3 Expressive (Default)
 val ExpressiveThemeColors = AppColors(
-    primary = Color(0xFFA9ABFF),      // The pillars' indigo, lit
-    secondary = Color(0xFFFFB46A),    // Their lamp orange
+    X
+    secondary = Color(0xFFFF7F24),    // Their lamp orange
     background = Color(0xFF0A0A12),   // Night ground
     surface = Color(0xFF1A1626),      // Night shade
     onPrimary = Color(0xFF0A0A12),

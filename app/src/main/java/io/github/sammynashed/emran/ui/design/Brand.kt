@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 
 /** Emran's own colours, all from the valley: its pines, its haze, its light. */
 val EmranPine = Color(0xFF191322)
-val EmranMist = Color(0xFFA9ABFF)
-val EmranSun = Color(0xFFFFB46A)
+val EmranMist = Color(0xFF8286FF)
+val EmranSun = Color(0xFFFF7F24)
 
 /** Names for the icon's colours in the rest of the design. */
 object Brand { val lampOrange = EmranSun; val indigoLight = EmranMist }

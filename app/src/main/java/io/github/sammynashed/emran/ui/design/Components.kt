@@ -247,7 +247,7 @@ fun GlassSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text,
         // The icon's lamp orange, softened: a group is announced, not shouted.
-        color = lerp(Brand.lampOrange, sky.ink, 0.25f),
+        color = Brand.lampOrange,
         fontSize = 14.sp,
         fontWeight = FontWeight.Medium,
         modifier = modifier.padding(start = RowInset, top = 22.dp, bottom = 2.dp),
