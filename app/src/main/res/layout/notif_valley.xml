@@ -8,7 +8,7 @@
         android:id="@+id/art_bg"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
+        android:scaleType="fitXY"
         android:importantForAccessibility="no" />
     <Chronometer
         android:id="@+id/t_bl"
@@ -68,7 +68,7 @@
         android:id="@+id/art_front"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:scaleType="centerCrop"
+        android:scaleType="fitXY"
         android:importantForAccessibility="no" />
     <Chronometer
         android:id="@+id/t_sl"
@@ -81,7 +81,7 @@
         android:layout_marginTop="0dp"
         android:layout_marginBottom="26dp"
         android:includeFontPadding="false"
-        android:textSize="42sp"
+        android:textSize="38sp"
         android:fontFamily="sans-serif-light"
         android:letterSpacing="-0.02"
         android:visibility="gone" />
@@ -96,7 +96,7 @@
         android:layout_marginTop="0dp"
         android:layout_marginBottom="26dp"
         android:includeFontPadding="false"
-        android:textSize="42sp"
+        android:textSize="38sp"
         android:fontFamily="sans-serif-light"
         android:letterSpacing="-0.02"
         android:visibility="gone" />

@@ -50,7 +50,9 @@ object NotifArt {
     class Art(val bg: Bitmap, val front: Bitmap?, val slot: Slot)
 
     /** Width and height of the expanded picture, and of the folded strip, in px. */
-    const val W = 900
+    /** Matched to the panel's width on this phone, so nothing is cropped or stretched. */
+    var W = 900
+        private set
     const val H = 290
     const val SH = 124
     private const val ORANGE = 0xFFFF7F24.toInt()
@@ -95,6 +97,7 @@ object NotifArt {
      */
     fun draw(c: Context, look: Look, d: Day, sky: SkyState, ar: Boolean, dark: Boolean, skyAt: (Long) -> SkyState): Art {
         val dens = c.resources.displayMetrics.density
+        W = ((c.resources.displayMetrics.widthPixels / dens - 64f) / 110f * H).toInt().coerceIn(640, 1400)
         return when (look) {
             Look.WINDOW -> {
                 val s = ValleyShot.render(sky, W, H, .50f, .62f, dens, mirrored = ar)
@@ -102,12 +105,12 @@ object NotifArt {
                 shade(cv, sky, W, H, .35f, .55f)
                 val p = text(c, ar, 34f, 0xEEFFFFFF.toInt(), 500)
                 val label = "${name(d.next, ar)} · ${clock(c, d, d.next, ar)}"
-                if (ar) { p.textAlign = Paint.Align.RIGHT; cv.drawText(label, W - 44f, H - 128f, p) } else cv.drawText(label, 44f, H - 128f, p)
+                if (ar) { p.textAlign = Paint.Align.RIGHT; cv.drawText(label, W - 44f, H - 172f, p) } else cv.drawText(label, 44f, H - 172f, p)
                 s.front.recycle()
                 Art(rounded(s.full), null, if (ar) Slot.BOTTOM_RIGHT else Slot.BOTTOM_LEFT)
             }
             Look.HILLS -> {
-                val s = ValleyShot.render(sky, W, H, .56f, .70f, dens, mirrored = ar)
+                val s = ValleyShot.render(sky, W, H, .61f, .70f, dens, mirrored = ar)
                 Art(rounded(s.full), rounded(s.front), Slot.TOP_CENTER)
             }
             Look.PANORAMA -> {
@@ -115,10 +118,10 @@ object NotifArt {
                 s.front.recycle()
                 val cv = Canvas(s.full)
                 shade(cv, sky, W, H, .30f, .80f)
-                val col = W / 6f
+                val col = (W - 50f) / 6f
                 for (k in 0 until 6) {
                     val i = if (ar) 5 - k else k
-                    val x = col * k + col / 2
+                    val x = 25f + col * k + col / 2
                     val next = i == d.next
                     val n = text(c, ar, 25f, if (next) ORANGE else 0xCCFFFFFF.toInt(), if (next) 600 else 400).apply { textAlign = Paint.Align.CENTER }
                     val t = text(c, ar, 40f, if (next) ORANGE else 0xF2FFFFFF.toInt(), if (next) 500 else 300).apply { textAlign = Paint.Align.CENTER }
@@ -142,19 +145,19 @@ object NotifArt {
                 fonts(c)
                 val big = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     typeface = if (ar) Typeface.create(readex, 600, false) else bodoni
-                    textSize = if (ar) 104f else 96f; color = 0xF5FFFFFF.toInt()
+                    textSize = if (ar) 84f else 78f; color = 0xF5FFFFFF.toInt()
                     setShadowLayer(26f, 0f, 3f, 0x55000000)
                 }
-                val small = text(c, ar, 30f, 0xDDFFFFFF.toInt(), 400)
+                val small = text(c, ar, 27f, 0xDDFFFFFF.toInt(), 400)
                 val nm = name(d.next, ar)
                 val time = clock(c, d, d.next, ar)
                 if (ar) {
                     big.textAlign = Paint.Align.RIGHT; small.textAlign = Paint.Align.RIGHT
-                    cv.drawText(nm, W - 44f, 118f, big)
-                    cv.drawText(time, W - 44f, 166f, small)
+                    cv.drawText(nm, W - 44f, 92f, big)
+                    cv.drawText(time, W - 44f, 132f, small)
                 } else {
-                    cv.drawText(nm, 40f, 108f, big)
-                    cv.drawText(time, 44f, 158f, small)
+                    cv.drawText(nm, 40f, 84f, big)
+                    cv.drawText(time, 44f, 126f, small)
                 }
                 Art(rounded(s.full), null, if (ar) Slot.BOTTOM_RIGHT else Slot.BOTTOM_LEFT)
             }
@@ -225,7 +228,7 @@ object NotifArt {
         // The next prayer and its time beside the pillars; the countdown ticks under them (Slot.END).
         val tp = text(c, ar, 34f, soft, 400, shadow = false)
         val label = "${name(d.next, ar)} · ${clock(c, d, d.next, ar)}"
-        if (ar) cv.drawText(label, 34f, H * .36f, tp) else { tp.textAlign = Paint.Align.RIGHT; cv.drawText(label, W - 34f, H * .36f, tp) }
+        if (ar) cv.drawText(label, 34f, H * .22f, tp) else { tp.textAlign = Paint.Align.RIGHT; cv.drawText(label, W - 34f, H * .22f, tp) }
         return Art(out, null, if (ar) Slot.SIDE_LEFT else Slot.SIDE_RIGHT)
     }
 
@@ -249,9 +252,9 @@ object NotifArt {
         val now = System.currentTimeMillis().toDouble()
         val day = now in t0..t1
         val sx = fx(now.coerceIn(t0, t1)); val sy = fy(sx)
-        val col = if (day) sky.sunColor.toArgb() else 0xFFE6EEFF.toInt()
-        cv.drawCircle(sx, sy, 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(sx, sy, 60f, col and 0x88FFFFFF.toInt(), col and 0x00FFFFFF, Shader.TileMode.CLAMP) })
-        cv.drawCircle(sx, sy, 15f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
+        val col = sky.sunColor.toArgb()
+        if (day) cv.drawCircle(sx, sy, 60f, Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = RadialGradient(sx, sy, 60f, col and 0x88FFFFFF.toInt(), col and 0x00FFFFFF, Shader.TileMode.CLAMP) })
+        if (day) cv.drawCircle(sx, sy, 15f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = col })
         for (i in 0 until 6) {
             val px = fx(d.times[i].toDouble()); val py = fy(px)
             val next = i == d.next
