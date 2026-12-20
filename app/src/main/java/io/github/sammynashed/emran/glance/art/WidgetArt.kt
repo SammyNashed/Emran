@@ -1,5 +1,7 @@
 package io.github.sammynashed.emran.glance.art
 
+import androidx.compose.ui.graphics.toArgb
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -24,7 +26,7 @@ import java.time.temporal.ChronoField
 import java.util.Locale
 
 /**
- * Draws Emran's widgets as pictures, Glassify-style: frosted glass panels and thmanyah type, drawn from
+ * Draws Emran's widgets as pictures: the valley at this hour (or a flat tint) and thmanyah type, drawn from
  * pre-rendered word images (see [TypeArt]; Quran text stays in the Mushaf face). Widgets can't use an app's own
  * fonts directly, so the design is drawn here and shown as one image; only the live countdown and clocks are
  * real (system-ticked) views on top.
@@ -65,21 +67,19 @@ object WidgetArt {
     private val DISPLAY: Typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD).also { typeStyle[it] = "D" }
     private fun bodoni(c: Context) = face(c, R.font.bodoni_moda, "'wght' 400, 'opsz' 24").also { typeStyle[it] = "T" }
 
-    /** Which panels are clear glass (wallpaper shows through) and which are smoky, by default. */
-    private fun dark(kind: Kind) = kind !in setOf(Kind.DAY_ARABIC, Kind.DAY_ENGLISH, Kind.AYAH)
 
     /**
-     * The glass tints a widget can wear. Every one is deep enough for white text. [WALLPAPER]
+     * The grounds a widget can wear (Valley is the default). Every one is deep enough for white text. [WALLPAPER]
      * takes the system's Material You colour (Android 12+), else falls back to Midnight.
      */
     enum class Tint(val label: String, val labelAr: String) {
-        AUTO("Auto", "تلقائي"), CLEAR("Clear", "شفاف"), SMOKY("Smoky", "دخاني"), MIDNIGHT("Midnight", "ليلي"),
+        AUTO("Valley", "الوادي"), CLEAR("Clear", "شفاف"), SMOKY("Smoky", "دخاني"), MIDNIGHT("Midnight", "ليلي"),
         ROSE("Rose", "وردي"), EMERALD("Emerald", "زمردي"), SAND("Sand", "رملي"), WALLPAPER("Wallpaper", "من الخلفية");
     }
 
-    /** The glass body colour (with its alpha) for a tint; null means clear glass. */
+    /** The flat panel colour (with its alpha) for a tint; null means clear.*/
     fun body(context: Context, tint: Tint, kind: Kind): Int? = when (tint) {
-        Tint.AUTO -> if (dark(kind)) Color.argb(150, 14, 16, 22) else null
+        Tint.AUTO -> Color.argb(150, 14, 16, 22)   // the valley is painted by [panel]; this is only its fallback
         Tint.CLEAR -> null
         Tint.SMOKY -> Color.argb(150, 14, 16, 22)
         Tint.MIDNIGHT -> Color.argb(160, 18, 30, 72)
@@ -100,7 +100,7 @@ object WidgetArt {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val d = density
-        glass(c, w.toFloat(), h.toFloat(), d, body(context, tint, kind))
+        panel(context, c, w, h, d, tint, body(context, tint, kind))
         val ar = state.language == "ar"
         when (kind) {
             Kind.DAY_ARABIC -> dayArabic(context, c, state, w, h, d, ar)
@@ -122,39 +122,44 @@ object WidgetArt {
             Kind.DATE_CLOCK -> dateClock(context, c, state, w, h, d, ar)
             Kind.CALENDAR -> calendar(context, c, state, w, h, d, ar)
             Kind.YEAR_DOTS -> yearDots(context, c, state, w, h, d, ar)
-            Kind.CLOCK_ARABIC -> Unit // only glass: the live digits are a view on top
+            Kind.CLOCK_ARABIC -> Unit // only the ground: the live digits are a view on top
         }
         return bmp
     }
 
-    // ---- glass ----------------------------------------------------------------------------
+    // ---- ground ----------------------------------------------------------------------------
 
     /**
-     * Frosted glass without a real backdrop blur (widgets can't blur the wallpaper): a body tint,
-     * light gathering at the top, a bright hairline along the top edge that fades down the sides,
-     * a faint rim, and a soft inner glow.
+     * The widget's ground. Valley (the default): Emran's own valley at this hour, the same picture as the app and the
+     * notification, darkened a little so white words always read. Any other tint: a plain flat panel, no gloss or glass.
      */
-    private fun glass(c: Canvas, w: Float, h: Float, d: Float, body: Int?) {
-        val dark = body != null
+    private fun panel(ctx: Context, c: Canvas, w: Int, h: Int, d: Float, tint: Tint, body: Int?) {
         val r = 24f * d
-        val inset = 1.5f * d
-        val rect = RectF(inset, inset, w - inset, h - inset)
-        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = body ?: Color.argb(46, 255, 255, 255)
-        })
-        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(0f, 0f, 0f, h, Color.argb(if (dark) 34 else 52, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = RadialGradient(w * 0.85f, 0f, w * 0.9f, Color.argb(if (dark) 18 else 30, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        })
-        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = d; color = Color.argb(38, 255, 255, 255)
-        })
-        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE; strokeWidth = d
-            shader = LinearGradient(0f, 0f, 0f, h * 0.4f, Color.argb(130, 255, 255, 255), Color.TRANSPARENT, Shader.TileMode.CLAMP)
-        })
+        val rect = RectF(0f, 0f, w.toFloat(), h.toFloat())
+        if (tint == Tint.AUTO) {
+            val shot = runCatching {
+                // No moon or sun disc: in a small panel they land behind the words.
+                val sky = io.github.sammynashed.emran.service.PrayerStatus.skyAt(ctx).let { it.copy(moon = 0f, sunDisc = 0f) }
+                val wide = w >= h
+                val v = io.github.sammynashed.emran.ui.design.ValleyShot.render(sky, w, h, if (wide) .56f else .50f, if (wide) .62f else 1.0f, d)
+                v.front.recycle()
+                v.full to sky
+            }.getOrNull()
+            if (shot != null) {
+                val (bmp, sky) = shot
+                val save = c.save()
+                c.clipPath(android.graphics.Path().apply { addRoundRect(rect, r, r, android.graphics.Path.Direction.CW) })
+                c.drawBitmap(bmp, 0f, 0f, null)
+                bmp.recycle()
+                val g = sky.ground.toArgb()
+                c.drawRect(rect, Paint().apply {
+                    shader = LinearGradient(0f, 0f, 0f, h.toFloat(), (g and 0x00FFFFFF) or (0x55 shl 24), (g and 0x00FFFFFF) or (0xB0 shl 24), Shader.TileMode.CLAMP)
+                })
+                c.restoreToCount(save)
+                return
+            }
+        }
+        c.drawRoundRect(rect, r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = body ?: Color.argb(70, 0, 0, 0) })
     }
 
     // ---- text helpers -----------------------------------------------------------------------

@@ -59,7 +59,7 @@ object WidgetUpdater {
             if (only == null) lastFullDraw = System.currentTimeMillis()
         } finally {
             WidgetTicker.schedule(context, all.isNotEmpty())
-            keepPeriodic(context, all.any { it.kind in DirectWidgets.MOVING })
+            keepPeriodic(context, all.isNotEmpty())   // the valley behind every widget follows the hour
         }
       }
     }
