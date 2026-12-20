@@ -155,10 +155,10 @@ private fun StatusMock(content: PrayerStatus.Content, ar: Boolean, snap: PrayerS
     val left = snap?.let { ((it.times[it.next] - System.currentTimeMillis()) / 1000).coerceAtLeast(0) } ?: 8049L
     val timer = "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60)
     val ink = Color.White
-    val soft = Color(0xFFB4C4C1)
+    val soft = Color(0xFFC9C5CF)
     val accent = io.github.sammynashed.emran.ui.design.EmranSun
     Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF233433))
+        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF2B2930)) // the phone's own notification shade, not ours
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {

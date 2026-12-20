@@ -19,9 +19,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** Emran's own colours, all from the valley: its pines, its haze, its light. */
-val EmranPine = Color(0xFF123B34)
-val EmranMist = Color(0xFF8FC0BA)
-val EmranSun = Color(0xFFF6DC9C)
+val EmranPine = Color(0xFF191322)
+val EmranMist = Color(0xFFA9ABFF)
+val EmranSun = Color(0xFFFFB46A)
 
 /** The dark the app opens from: the icon's night sky. */
 val EmranGround = Color(0xFF0A0A12)

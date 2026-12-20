@@ -271,12 +271,13 @@ fun GlassDivider() {
 }
 
 /**
- * A row of a [GlassGroup]: icon, title, a value on the far side, and either a
+ * A row of a [GlassGroup]: a title, a value on the far side, and either a
  * chevron or whatever [trailing] draws. The row brightens under a finger.
  */
 @Composable
 fun SettingsRow(
-    icon: ImageVector,
+    /** Kept so callers read clearly; rows are plain lines now, like the More page, so it is not drawn. */
+    @Suppress("UNUSED_PARAMETER") icon: ImageVector,
     title: String,
     onClick: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -294,8 +295,6 @@ fun SettingsRow(
             .padding(horizontal = RowInset, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = sky.ink.copy(alpha = 0.85f), modifier = Modifier.size(23.dp))
-        Spacer(Modifier.width(17.dp))
         // The title takes the room that is left, so a wide switch beside it can never squeeze it
         // against the edge; a long title ends in "…" rather than pushing the controls off.
         Text(
@@ -369,7 +368,7 @@ fun RichRow(
 }
 
 /**
- * An inline choice between a few options. The selected one sits in a pill that slides
+ * An inline choice between a few options. The selected one sits in a white pill, exactly one option wide, that slides
  * (with a little spring) to wherever you tap, so a change is seen the moment it happens.
  */
 @Composable
@@ -389,20 +388,21 @@ fun GlassSegmented(
         label = "segment",
     )
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(
+        androidx.compose.foundation.layout.BoxWithConstraints(
             modifier
                 .height((40 * (androidx.compose.ui.platform.LocalDensity.current.fontScale / 1.15f).coerceIn(1f, 1.6f)).dp)
                 .clip(RoundedCornerShape(20.dp))
                 .background(sky.ink.copy(alpha = 0.10f)),
         ) {
+            val cell = constraints.maxWidth / n.toFloat()
             Box(
                 Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(1f / n)
+                    .width(with(androidx.compose.ui.platform.LocalDensity.current) { cell.toDp() })
+                    .graphicsLayer { translationX = pos * cell }
                     .padding(3.dp)
-                    .graphicsLayer { translationX = pos * size.width }
                     .clip(RoundedCornerShape(17.dp))
-                    .background(sky.ink.copy(alpha = 0.22f)),
+                    .background(Color.White),
             )
             Row(Modifier.fillMaxSize()) {
                 options.forEachIndexed { i, (key, label) ->
@@ -421,7 +421,8 @@ fun GlassSegmented(
                     ) {
                         Text(
                             label,
-                            color = if (i == selIndex) sky.ink else sky.inkSoft,
+                            // The label darkens as the white pill slides under it.
+                            color = androidx.compose.ui.graphics.lerp(sky.inkSoft, sky.onWhite, (1f - abs(pos - i)).coerceIn(0f, 1f)),
                             fontSize = 14.sp,
                             fontWeight = if (i == selIndex) FontWeight.SemiBold else FontWeight.Medium,
                             bypassNumerals = true,

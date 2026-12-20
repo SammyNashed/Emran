@@ -141,6 +141,8 @@ fun FineTuneScreen(
     var reminderVersion by remember { mutableStateOf(0) }
     // Which card's page is open inside Settings (null = the hub).
     var settingsPage by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val askedPage = SettingsDebug.page
+    LaunchedEffect(askedPage) { if (askedPage != null) { settingsPage = askedPage.takeIf { it != "hub" }; SettingsDebug.page = null } }
 
     BackHandler(enabled = true) {
         if (reminderDialogFor != null) {
@@ -693,3 +695,6 @@ private fun HubLine(title: String, note: String? = null, warn: Boolean = false, 
         if (note != null) Text(note, color = sky.inkSoft, fontSize = 15.sp, maxLines = 1)
     }
 }
+
+/** For screenshots: `--es ROUTE more --es SETTINGS_PAGE app` opens a page of Settings directly (hub = the list itself). */
+object SettingsDebug { var page by androidx.compose.runtime.mutableStateOf<String?>(null) }

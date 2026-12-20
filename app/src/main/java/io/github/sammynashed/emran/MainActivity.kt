@@ -710,6 +710,7 @@ class MainActivity : ComponentActivity() {
     /** Lets a developer pin the sky's hour from adb; see [SkyDebug]. */
     private fun applyDesignDebugExtras(intent: android.content.Intent?) {
         if (intent == null) return
+        intent.getStringExtra("SETTINGS_PAGE")?.let { io.github.sammynashed.emran.ui.screens.SettingsDebug.page = it; intent.removeExtra("SETTINGS_PAGE") }
         if (intent.hasExtra("SKY_DEBUG_MIN")) {
             skyTimelapse?.cancel()
             SkyDebug.minuteOfDay = intent.getIntExtra("SKY_DEBUG_MIN", -1).takeIf { it in 0..1439 }?.toDouble()

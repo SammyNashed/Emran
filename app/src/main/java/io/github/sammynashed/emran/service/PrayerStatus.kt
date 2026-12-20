@@ -173,9 +173,9 @@ object PrayerStatus {
         b.setStyle(NotificationCompat.DecoratedCustomViewStyle())
         if (content == Content.ALL) {
             // The whole day goes in the collapsed view too, so it is always shown "open", never hidden behind a pull-down.
-            // Light gold on a dark shade, pine on a light one: both readable.
+            // The icon's lamp orange: light on a dark shade, deep on a light one, both readable.
             val dark = (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val accent = (if (dark) 0xFFF6DC9C else 0xFF1F6B5C).toInt()
+            val accent = (if (dark) 0xFFFFB46A else 0xFFB4480F).toInt()
             val v = RemoteViews(c.packageName, R.layout.notif_status_all).also(::fill)
             val nameIds = intArrayOf(R.id.p0_name, R.id.p1_name, R.id.p2_name, R.id.p3_name, R.id.p4_name, R.id.p5_name)
             val timeIds = intArrayOf(R.id.p0_time, R.id.p1_time, R.id.p2_time, R.id.p3_time, R.id.p4_time, R.id.p5_time)
