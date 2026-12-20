@@ -122,7 +122,6 @@ fun HomeScreen(
                 val isha by viewModel.ishaNotifEnabled.collectAsState()
                 val bellOn = when (key) { "Fajr" -> fajr; "Sunrise" -> sunrise; "Dhuhr" -> dhuhr; "Asr" -> asr; "Maghrib" -> maghrib; else -> isha }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    DayArc(pTimes, now, countdown.nextPrayerAt?.takeIf { it.toLocalDate() == today }, Modifier.padding(bottom = 6.dp))
                     NextPrayerHero(
                         pTimes, countdown.nextPrayerName, countdown.nextPrayerAt, countdown.formattedRemaining, iqama, now, ar,
                         preview = preview,
