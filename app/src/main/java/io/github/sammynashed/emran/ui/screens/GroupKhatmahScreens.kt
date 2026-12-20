@@ -1178,6 +1178,7 @@ private object KhatmahNotify {
         val style = androidx.core.app.NotificationCompat.InboxStyle().also { st -> lines.forEach { st.addLine(it) } }
         val n = androidx.core.app.NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(title)
             .setContentText(lines.first())
             .setStyle(style)

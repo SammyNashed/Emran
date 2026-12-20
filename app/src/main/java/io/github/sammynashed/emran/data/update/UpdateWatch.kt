@@ -88,6 +88,7 @@ object UpdateWatch {
                    else "Settings > Updates" + (mb?.let { " (about $it MB to download)" } ?: "")
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(title).setContentText(text)
             .setContentIntent(open).setAutoCancel(true)
             .build()

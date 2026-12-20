@@ -227,6 +227,7 @@ object FloatingDhikr {
         )
         val n = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(d.ar)
             .setContentText(if (ar) d.sourceAr ?: "" else d.en)
             .setPriority(NotificationCompat.PRIORITY_LOW)

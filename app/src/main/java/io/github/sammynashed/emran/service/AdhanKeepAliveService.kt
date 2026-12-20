@@ -69,6 +69,7 @@ class AdhanKeepAliveService : Service() {
         private fun fallback(context: Context): Notification =
             NotificationCompat.Builder(context, "emran_adhan_v3")
                 .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
                 .setContentTitle("Emran")
                 .setSilent(true)
                 .build()

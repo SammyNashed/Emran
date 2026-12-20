@@ -109,6 +109,7 @@ object PrayerCountdown {
         )
         val n = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle("$title · $sub")
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(views)

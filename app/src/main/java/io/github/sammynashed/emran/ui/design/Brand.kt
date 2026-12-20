@@ -23,6 +23,9 @@ val EmranPine = Color(0xFF191322)
 val EmranMist = Color(0xFFA9ABFF)
 val EmranSun = Color(0xFFFFB46A)
 
+/** Names for the icon's colours in the rest of the design. */
+object Brand { val lampOrange = EmranSun; val indigoLight = EmranMist }
+
 /** The dark the app opens from: the icon's night sky. */
 val EmranGround = Color(0xFF0A0A12)
 

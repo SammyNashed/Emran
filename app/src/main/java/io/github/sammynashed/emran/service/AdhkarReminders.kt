@@ -173,6 +173,7 @@ object AdhkarReminders {
         )
         val n = NotificationCompat.Builder(context, when (kind) { Kind.KAHF -> KAHF_CHANNEL; Kind.FAST -> FAST_CHANNEL; else -> CHANNEL })
             .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(big))

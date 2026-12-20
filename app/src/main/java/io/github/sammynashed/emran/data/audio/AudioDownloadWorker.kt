@@ -58,6 +58,7 @@ class AudioDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     private fun notification(r: Reciter, ar: Boolean, done: Int, total: Int) =
         NotificationCompat.Builder(applicationContext, CHANNEL)
             .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(if (ar) "تنزيل تلاوة ${r.ar}" else "Downloading ${r.en}")
             .setContentText(if (total > 0) "${done * 100 / total}%" else "")
             .setProgress(total, done, total == 0)

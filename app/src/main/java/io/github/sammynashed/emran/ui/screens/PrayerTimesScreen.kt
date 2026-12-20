@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.NotificationsOff
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
 import androidx.compose.material3.Icon
@@ -219,10 +221,10 @@ private fun Bell(on: Boolean, label: String, onClick: () -> Unit) {
         onClick = onClick,
     ) {
         Icon(
-            imageVector = if (on) Icons.Filled.Notifications else Icons.Filled.NotificationsOff,
+            imageVector = if (on) Icons.Outlined.Notifications else Icons.Outlined.NotificationsOff,
             contentDescription = label,
-            tint = if (on) sky.ink else sky.inkSoft,
-            modifier = Modifier.size(26.dp),
+            tint = if (on) sky.ink.copy(alpha = 0.72f) else sky.inkSoft.copy(alpha = 0.6f),
+            modifier = Modifier.size(22.dp),
         )
     }
 }

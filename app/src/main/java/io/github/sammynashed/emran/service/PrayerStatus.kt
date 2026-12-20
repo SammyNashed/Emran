@@ -148,6 +148,7 @@ object PrayerStatus {
         )
         val b = NotificationCompat.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(title)
             .setContentText(sub)
             .setCategory(NotificationCompat.CATEGORY_STATUS)

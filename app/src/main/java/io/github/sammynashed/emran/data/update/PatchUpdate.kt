@@ -238,6 +238,7 @@ object PatchUpdate {
         )
         val n = androidx.core.app.NotificationCompat.Builder(context, channel)
             .setSmallIcon(io.github.sammynashed.emran.R.drawable.ic_stat_emran)
+            .setColor(io.github.sammynashed.emran.service.NOTIF_ACCENT)
             .setContentTitle(if (ar) "تم تحديث عِمران إلى ${BuildConfig.VERSION_NAME}" else "Emran is updated to ${BuildConfig.VERSION_NAME}")
             .setContentText(if (ar) "اضغط لفتحه. بياناتك كما هي." else "Tap to open it. Your data is as it was.")
             .setAutoCancel(true)

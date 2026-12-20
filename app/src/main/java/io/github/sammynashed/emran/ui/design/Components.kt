@@ -36,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -225,11 +226,11 @@ fun ScreenHeader(
         GlassBackButton(onBack, Modifier.offset(x = (-12).dp))
         Column(Modifier.weight(1f)) {
             Text(
-                title, color = sky.ink, fontSize = 27.sp, lineHeight = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 42.sp else 35.sp, fontWeight = FontWeight.Normal,
+                title, color = sky.ink, fontSize = 30.sp, lineHeight = if (io.github.sammynashed.emran.ui.localization.LocalAppLanguage.current == "ar") 42.sp else 35.sp, fontWeight = FontWeight.Normal,
                 maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 modifier = Modifier.quietStars(),
             )
-            if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 14.sp, lineHeight = 19.sp, maxLines = 3, modifier = Modifier.quietStars())
+            if (subtitle != null) Text(subtitle, color = sky.inkSoft, fontSize = 15.sp, lineHeight = 21.sp, maxLines = 3, modifier = Modifier.quietStars())
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm), verticalAlignment = Alignment.CenterVertically, content = actions)
     }
@@ -245,9 +246,11 @@ fun GlassSectionLabel(text: String, modifier: Modifier = Modifier) {
     val sky = LocalSky.current
     Text(
         text,
-        color = sky.inkSoft,
+        // The icon's lamp orange, softened: a group is announced, not shouted.
+        color = lerp(Brand.lampOrange, sky.ink, 0.25f),
         fontSize = 14.sp,
-        modifier = modifier.padding(start = RowInset, top = 6.dp, bottom = 4.dp),
+        fontWeight = FontWeight.Medium,
+        modifier = modifier.padding(start = RowInset, top = 22.dp, bottom = 2.dp),
     )
 }
 
@@ -291,8 +294,8 @@ fun SettingsRow(
         modifier = modifier
             .fillMaxWidth()
             .pressRow(onClick)
-            .heightIn(min = minHeight)
-            .padding(horizontal = RowInset, vertical = 6.dp),
+            .heightIn(min = maxOf(minHeight, 56.dp))
+            .padding(horizontal = RowInset, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The title takes the room that is left, so a wide switch beside it can never squeeze it
@@ -310,7 +313,7 @@ fun SettingsRow(
             Text(
                 value,
                 color = sky.inkSoft,
-                fontSize = 14.sp,
+                fontSize = 15.sp,
                 maxLines = 2,
                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 textAlign = androidx.compose.ui.text.style.TextAlign.End,
