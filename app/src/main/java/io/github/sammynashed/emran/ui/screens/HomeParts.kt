@@ -545,3 +545,21 @@ private fun DoorCell(d: Door, ar: Boolean, modifier: Modifier) {
         Text(label, color = sky.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
     }
 }
+
+/** Ramadan only: the day of Ramadan and what comes next, iftar or the end of suhoor. Nothing at all outside Ramadan. */
+@Composable
+fun RamadanPill(line: io.github.sammynashed.emran.data.RamadanDay.Line, ar: Boolean, modifier: Modifier = Modifier) {
+    val sky = io.github.sammynashed.emran.ui.design.LocalSky.current
+    val t = io.github.sammynashed.emran.data.TimeFormat.full(line.at.toLocalTime(), ar)
+    val left = io.github.sammynashed.emran.data.RamadanDay.hm(line.left)
+    val text = if (line.iftar) {
+        if (ar) "رمضان ${line.day} · الإفطار $t · بعد $left" else "Ramadan ${line.day} · Iftar $t · in $left"
+    } else {
+        if (ar) "رمضان ${line.day} · السحور حتى الفجر $t · بقي $left" else "Ramadan ${line.day} · Suhoor until Fajr $t · $left left"
+    }
+    Text(
+        text, color = sky.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        modifier = modifier.padding(top = 10.dp).clip(RoundedCornerShape(16.dp))
+            .background(io.github.sammynashed.emran.ui.design.EmranOrange.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 7.dp),
+    )
+}

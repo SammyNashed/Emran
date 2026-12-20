@@ -121,13 +121,18 @@ fun HomeScreen(
                 val maghrib by viewModel.maghribNotifEnabled.collectAsState()
                 val isha by viewModel.ishaNotifEnabled.collectAsState()
                 val bellOn = when (key) { "Fajr" -> fajr; "Sunrise" -> sunrise; "Dhuhr" -> dhuhr; "Asr" -> asr; "Maghrib" -> maghrib; else -> isha }
-                NextPrayerHero(
-                    pTimes, countdown.nextPrayerName, countdown.nextPrayerAt, countdown.formattedRemaining, iqama, now, ar,
-                    preview = preview,
-                    onReset = { pickedKey = null; dayOffset = 0 },
-                    bellOn = bellOn,
-                    onBell = { viewModel.togglePrayerNotification(key) },
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NextPrayerHero(
+                        pTimes, countdown.nextPrayerName, countdown.nextPrayerAt, countdown.formattedRemaining, iqama, now, ar,
+                        preview = preview,
+                        onReset = { pickedKey = null; dayOffset = 0 },
+                        bellOn = bellOn,
+                        onBell = { viewModel.togglePrayerNotification(key) },
+                    )
+                    if (preview == null) {
+                        io.github.sammynashed.emran.data.RamadanDay.line(now, pTimes.fajr, pTimes.maghrib, tomorrowFajr)?.let { RamadanPill(it, ar) }
+                    }
+                }
             }
 
             // Everything below is a compact group at one even gap; the spare height goes to the block above.
