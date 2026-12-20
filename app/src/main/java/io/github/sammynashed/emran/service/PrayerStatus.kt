@@ -28,14 +28,12 @@ import java.time.ZoneId
  * user turns it on, like a live widget: the next prayer with a countdown that ticks by itself (a native Chronometer, so
  * nothing runs and nothing is redrawn between prayers), or all the prayers of the day.
  *
- * Content: [Content.ALL] (default: the whole day with the next prayer highlighted, visible even while the notification is
- * collapsed) or [Content.NEXT] (just the next prayer).
- * One look only: the system's own ("clean"), so it sits naturally with the rest of the panel.
+ * Its look ([NotifArt.Look], eight of them) is a picture of the app's valley at this hour, repainted every quarter hour;
+ * folded, it is a thin ribbon of the same valley.
  * It redraws only when the next prayer passes, via one alarm, and after a reboot, an update or a settings change.
  * Swiping it away just puts it back while the feature is on: it is a status, not a message.
  */
 object PrayerStatus {
-    enum class Content { NEXT, ALL }
     private const val PREFS = "emran_settings"
     private const val CHANNEL = "emran_prayer_status_v2"
     private const val OLD_CHANNEL = "emran_prayer_status_v1"
@@ -43,16 +41,18 @@ object PrayerStatus {
     private const val REQ_ALARM = 7302
     private const val REQ_OPEN = 7303
     private const val REQ_DISMISS = 7304
+    private const val REQ_SKY = 7305
     const val ACTION_REFRESH = "io.github.sammynashed.emran.PRAYER_STATUS_REFRESH"
     const val ACTION_DISMISSED = "io.github.sammynashed.emran.PRAYER_STATUS_DISMISSED"
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun isOn(c: Context) = prefs(c).getBoolean("status_notif_on", false)
-    fun content(c: Context) = if (prefs(c).getString("status_notif_content", "all") == "next") Content.NEXT else Content.ALL
+
+    fun look(c: Context): NotifArt.Look = NotifArt.Look.values().firstOrNull { it.id == prefs(c).getString("status_notif_look", null) } ?: NotifArt.Look.WINDOW
+    fun setLook(c: Context, v: NotifArt.Look) { prefs(c).edit().putString("status_notif_look", v.id).apply(); refreshAsync(c) }
 
     fun setOn(c: Context, on: Boolean) { prefs(c).edit().putBoolean("status_notif_on", on).apply(); refreshAsync(c) }
-    fun setContent(c: Context, v: Content) { prefs(c).edit().putString("status_notif_content", if (v == Content.ALL) "all" else "next").apply(); refreshAsync(c) }
 
     /** The day as the notification needs it: six times (epoch ms, in the order of [NAMES]) and which one is next. */
     class Snapshot(val times: List<Long>, val next: Int, val zone: ZoneId, val location: String)
@@ -60,31 +60,47 @@ object PrayerStatus {
     val NAMES = listOf("Fajr", "Sunrise", "Dhuhr", "Asr", "Maghrib", "Isha")
 
     /** Today's times with the user's own corrections (the same ones the adhan alarms use); null when they cannot be worked out. */
-    fun snapshot(c: Context, now: Long = System.currentTimeMillis()): Snapshot? = runCatching {
+    /** The day's times with the user's own corrections (the same ones the adhan alarms use). */
+    fun timesOn(c: Context, d: LocalDate): PrayerTimeCalculator.PrayerTimes {
         val p = prefs(c)
         val lat = p.getFloat("latitude", 36.2021f).toDouble()
         val lon = p.getFloat("longitude", 37.1343f).toDouble()
         val zoneId = p.getString("zone_id", null) ?: PrayerTimeCalculator.DEFAULT_ZONE_ID
-        val zone = PrayerTimeCalculator.safeZone(zoneId)
         val method = runCatching { PrayerTimeCalculator.CalculationMethod.valueOf(p.getString("calculation_method", "MWL") ?: "MWL") }.getOrDefault(PrayerTimeCalculator.CalculationMethod.MWL)
         val school = runCatching { PrayerTimeCalculator.AsrSchool.valueOf(p.getString("asr_school", "SHAFII") ?: "SHAFII") }.getOrDefault(PrayerTimeCalculator.AsrSchool.SHAFII)
         val rule = runCatching { PrayerTimeCalculator.HighLatitudeRule.valueOf(p.getString("high_latitude_rule", "AUTOMATIC") ?: "AUTOMATIC") }.getOrDefault(PrayerTimeCalculator.HighLatitudeRule.AUTOMATIC)
         val offsets = runBlocking { AppDatabase.getDatabase(c).prayerDao().getAllOffsets().first() }.associate { it.prayerKey to it.offsetMinutes }
+        return PrayerTimeCalculator.calculateTimes(
+            date = d, latitude = lat, longitude = lon, zoneId = zoneId, method = method, school = school, highLatitudeRule = rule,
+            adjustments = PrayerTimeCalculator.Adjustments(
+                fajr = offsets["FAJR"] ?: 0, sunrise = offsets["SUNRISE"] ?: 0, dhuhr = offsets["DHUHR"] ?: 0,
+                asr = offsets["ASR"] ?: 0, maghrib = offsets["MAGHRIB"] ?: 0, isha = offsets["ISHA"] ?: 0,
+            ),
+        )
+    }
+
+    fun locationOf(c: Context): String? = prefs(c).getString("location_name", "")?.takeIf { it.isNotBlank() }
+
+    fun zone(c: Context): ZoneId = PrayerTimeCalculator.safeZone(prefs(c).getString("zone_id", null) ?: PrayerTimeCalculator.DEFAULT_ZONE_ID)
+
+    /** The valley's light at [at] (epoch ms), exactly as the app's sky would show it then. */
+    fun skyAt(c: Context, at: Long = System.currentTimeMillis()): io.github.sammynashed.emran.ui.design.SkyState = runCatching {
+        val zone = zone(c)
+        val now = Instant.ofEpochMilli(at).atZone(zone).toLocalDateTime()
+        io.github.sammynashed.emran.ui.design.SkyEngine.compute(now, timesOn(c, now.toLocalDate()), timesOn(c, now.toLocalDate().plusDays(1)))
+    }.getOrDefault(io.github.sammynashed.emran.ui.design.SkyEngine.Default)
+
+    fun snapshot(c: Context, now: Long = System.currentTimeMillis()): Snapshot? = runCatching {
+        val zone = zone(c)
         fun day(d: LocalDate): List<Long> {
-            val t = PrayerTimeCalculator.calculateTimes(
-                date = d, latitude = lat, longitude = lon, zoneId = zoneId, method = method, school = school, highLatitudeRule = rule,
-                adjustments = PrayerTimeCalculator.Adjustments(
-                    fajr = offsets["FAJR"] ?: 0, sunrise = offsets["SUNRISE"] ?: 0, dhuhr = offsets["DHUHR"] ?: 0,
-                    asr = offsets["ASR"] ?: 0, maghrib = offsets["MAGHRIB"] ?: 0, isha = offsets["ISHA"] ?: 0,
-                ),
-            )
+            val t = timesOn(c, d)
             return listOf(t.fajr, t.sunrise, t.dhuhr, t.asr, t.maghrib, t.isha).map { it.atZone(zone).toInstant().toEpochMilli() }
         }
         val today = LocalDate.ofInstant(Instant.ofEpochMilli(now), zone)
         var times = day(today)
         var next = times.indexOfFirst { it > now }
         if (next < 0) { times = day(today.plusDays(1)); next = 0 }   // after Isha: tomorrow's day, Fajr is next
-        Snapshot(times, next, zone, p.getString("location_name", "") ?: "")
+        Snapshot(times, next, zone, prefs(c).getString("location_name", "") ?: "")
     }.getOrNull()
 
     private fun refreshAsync(c: Context) {
@@ -102,6 +118,7 @@ object PrayerStatus {
         val snap = snapshot(c) ?: return
         post(c, nm, snap)
         arm(c, snap.times[snap.next])
+        armSky(c)
     }
 
     private fun alarmIntent(c: Context) = PendingIntent.getBroadcast(
@@ -109,7 +126,21 @@ object PrayerStatus {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
-    private fun cancelAlarm(c: Context) = (c.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(alarmIntent(c))
+    private fun skyIntent(c: Context) = PendingIntent.getBroadcast(
+        c, REQ_SKY, Intent(c, PrayerStatusReceiver::class.java).setAction(ACTION_REFRESH),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    private fun cancelAlarm(c: Context) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.cancel(alarmIntent(c)); am.cancel(skyIntent(c))
+    }
+
+    /** The sky in the picture moves with the day: repaint it every quarter hour, but never wake the phone for it. */
+    private fun armSky(c: Context) {
+        val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        runCatching { am.set(AlarmManager.RTC, System.currentTimeMillis() + 15 * 60_000L, skyIntent(c)) }
+    }
 
     private fun arm(c: Context, nextAt: Long) {
         val am = c.getSystemService(Context.ALARM_SERVICE) as AlarmManager
@@ -118,6 +149,47 @@ object PrayerStatus {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmIntent(c))
             else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, alarmIntent(c))
         }
+    }
+
+    /**
+     * The notification's two views for [look]: folded (the ribbon) and open (null for the strip look, which has no
+     * open view). The third value is false when the open view has no countdown, so the header must tick instead.
+     * The settings page shows these very views as its previews.
+     */
+    fun views(c: Context, look: NotifArt.Look, s: Snapshot, sky: io.github.sammynashed.emran.ui.design.SkyState, ar: Boolean, dark: Boolean): Triple<RemoteViews, RemoteViews?, Boolean> {
+        val title = "${PrayerNames.name(NAMES[s.next], ar)} · ${TimeFormat.full(Instant.ofEpochMilli(s.times[s.next]).atZone(s.zone).toLocalDateTime(), ar, TimeFormat.is24(c))}"
+        val remaining = (s.times[s.next] - System.currentTimeMillis()).coerceAtLeast(0)
+        val day = NotifArt.Day(s.times, s.next, s.zone)
+        val art = NotifArt.draw(c, look, day, sky, ar, dark) { skyAt(c, it) }
+        val strip = if (look == NotifArt.Look.STRIP) art else NotifArt.strip(c, day, sky, ar)
+        val base = SystemClock.elapsedRealtime() + remaining
+        fun tick(v: RemoteViews, id: Int) {
+            v.setViewVisibility(id, android.view.View.VISIBLE)
+            v.setChronometerCountDown(id, true)
+            v.setChronometer(id, base, null, true)
+        }
+        val small = RemoteViews(c.packageName, R.layout.notif_valley_small)
+        small.setImageViewBitmap(R.id.s_art, strip.bg)
+        tick(small, if (strip.slot == NotifArt.Slot.SIDE_LEFT) R.id.s_l else R.id.s_r)
+        small.setContentDescription(R.id.s_art, title)
+        var big: RemoteViews? = null
+        if (look != NotifArt.Look.STRIP) {
+            big = RemoteViews(c.packageName, R.layout.notif_valley)
+            big.setImageViewBitmap(R.id.art_bg, art.bg)
+            big.setContentDescription(R.id.art_bg, title)
+            art.front?.let { big.setImageViewBitmap(R.id.art_front, it) }
+            when (art.slot) {
+                NotifArt.Slot.BOTTOM_LEFT -> tick(big, R.id.t_bl)
+                NotifArt.Slot.BOTTOM_RIGHT -> tick(big, R.id.t_br)
+                NotifArt.Slot.TOP_CENTER -> tick(big, R.id.t_tc)
+                NotifArt.Slot.SIDE_LEFT -> tick(big, R.id.t_sl)
+                NotifArt.Slot.SIDE_RIGHT -> tick(big, R.id.t_sr)
+                NotifArt.Slot.ACCENT_LEFT -> tick(big, R.id.t_al)
+                NotifArt.Slot.ACCENT_RIGHT -> tick(big, R.id.t_ar)
+                NotifArt.Slot.NONE -> {}
+            }
+        }
+        return Triple(small, big, look == NotifArt.Look.STRIP || art.slot != NotifArt.Slot.NONE)
     }
 
     private fun post(c: Context, nm: NotificationManager, s: Snapshot) {
@@ -133,7 +205,6 @@ object PrayerStatus {
                 },
             )
         }
-        val content = content(c)
         val remaining = (s.times[s.next] - System.currentTimeMillis()).coerceAtLeast(0)
         val use24 = TimeFormat.is24(c)
         fun clock(i: Int) = TimeFormat.full(Instant.ofEpochMilli(s.times[i]).atZone(s.zone).toLocalDateTime(), ar, use24)
@@ -166,31 +237,13 @@ object PrayerStatus {
                 ),
             )
 
-        fun fill(v: RemoteViews) {
-            v.setTextViewText(R.id.status_title, if (content == Content.ALL) title else title)
-            v.setChronometerCountDown(R.id.status_timer, true)
-            v.setChronometer(R.id.status_timer, SystemClock.elapsedRealtime() + remaining, null, true)
-        }
+        val look = look(c)
+        val dark = (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+        val (small, big, ticksInPicture) = views(c, look, s, skyAt(c), ar, dark)
         b.setStyle(NotificationCompat.DecoratedCustomViewStyle())
-        if (content == Content.ALL) {
-            // The whole day goes in the collapsed view too, so it is always shown "open", never hidden behind a pull-down.
-            // The icon's lamp orange: light on a dark shade, deep on a light one, both readable.
-            val dark = (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
-            val accent = (if (dark) 0xFFFF7F24 else 0xFFC4520A).toInt()
-            val v = RemoteViews(c.packageName, R.layout.notif_status_all).also(::fill)
-            val nameIds = intArrayOf(R.id.p0_name, R.id.p1_name, R.id.p2_name, R.id.p3_name, R.id.p4_name, R.id.p5_name)
-            val timeIds = intArrayOf(R.id.p0_time, R.id.p1_time, R.id.p2_time, R.id.p3_time, R.id.p4_time, R.id.p5_time)
-            for (i in NAMES.indices) {
-                v.setTextViewText(nameIds[i], PrayerNames.name(NAMES[i], ar))
-                v.setTextViewText(timeIds[i], clock(i).replace(Regex("\\s+(AM|PM|ص|م)$"), ""))
-                if (i == s.next) { v.setTextColor(nameIds[i], accent); v.setTextColor(timeIds[i], accent) }
-            }
-            b.setCustomContentView(v)   // no separate expanded view: nothing to expand
-        } else {
-            val v = RemoteViews(c.packageName, R.layout.notif_status_next).also(::fill)
-            v.setTextViewText(R.id.status_sub, sub)
-            b.setCustomContentView(v)
-        }
+        b.setCustomContentView(small)
+        big?.let { b.setCustomBigContentView(it) }
+        if (!ticksInPicture) b.setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setWhen(s.times[s.next])
         // NO_CLEAR on top of ONGOING: neither a swipe nor "Clear all" removes it; only the switch in Settings does.
         val n = b.build()
         n.flags = n.flags or android.app.Notification.FLAG_NO_CLEAR

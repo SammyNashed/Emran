@@ -96,7 +96,7 @@ object FloatingDhikrOverlay {
             FloatingDhikr.TEXT_SCALES[FloatingDhikr.textSizeIndex(ctx)],
         )
         // Classic and Mushaf glide in from the screen edge; Minimal appears in place (the card itself fades).
-        val slides = look.style == FloatingDhikr.Style.CLASSIC || look.style == FloatingDhikr.Style.MUSHAF
+        val slides = look.style == FloatingDhikr.Style.CLASSIC || look.style == FloatingDhikr.Style.MUSHAF || look.style.valley
         val bottom = FloatingDhikr.atBottom(ctx)
 
         // Shared with the Compose card: entrance/exit progress, how "held" it is, how close to the X.

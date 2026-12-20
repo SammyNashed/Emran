@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folded: a thin ribbon of the valley with the next prayer; the countdown ticks at its end. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="46dp"
+    android:layoutDirection="ltr">
+    <ImageView
+        android:id="@+id/s_art"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"
+        android:importantForAccessibility="no" />
+    <Chronometer
+        android:id="@+id/s_l"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical|left"
+        android:layout_marginLeft="13dp"
+        android:layout_marginRight="0dp"
+        android:layout_marginTop="0dp"
+        android:layout_marginBottom="0dp"
+        android:includeFontPadding="false"
+        android:textSize="25sp"
+        android:fontFamily="sans-serif-light"
+        android:letterSpacing="-0.02"
+        android:textColor="#FFFFFFFF"
+        android:shadowColor="#66000000"
+        android:shadowRadius="10"
+        android:shadowDy="1"
+        android:visibility="gone" />
+    <Chronometer
+        android:id="@+id/s_r"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center_vertical|right"
+        android:layout_marginLeft="0dp"
+        android:layout_marginRight="13dp"
+        android:layout_marginTop="0dp"
+        android:layout_marginBottom="0dp"
+        android:includeFontPadding="false"
+        android:textSize="25sp"
+        android:fontFamily="sans-serif-light"
+        android:letterSpacing="-0.02"
+        android:textColor="#FFFFFFFF"
+        android:shadowColor="#66000000"
+        android:shadowRadius="10"
+        android:shadowDy="1"
+        android:visibility="gone" />
+</FrameLayout>

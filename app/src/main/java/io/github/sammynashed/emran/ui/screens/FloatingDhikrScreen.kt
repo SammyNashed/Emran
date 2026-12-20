@@ -313,7 +313,7 @@ fun FloatingDhikrScreen(lang: String, onBack: () -> Unit, onPick: () -> Unit = {
                         .clickable(interactionSource = press, indication = null) { style = st; FloatingDhikr.setStyle(context, st) }
                         .padding(12.dp),
                 ) {
-                    FloatingDhikrMock(mockDhikr, lang, DhikrLook(st, look.accent, 1f), Modifier.fillMaxWidth().height(118.dp))
+                    FloatingDhikrMock(mockDhikr, lang, DhikrLook(st, look.accent, 1f), Modifier.fillMaxWidth().height(st.mockHeight.dp))
                     Spacer(Modifier.height(10.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp)) {
                         Column(Modifier.weight(1f)) {

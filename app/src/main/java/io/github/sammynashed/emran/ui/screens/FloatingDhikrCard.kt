@@ -120,6 +120,7 @@ fun FloatingDhikrCard(
     modifier: Modifier = Modifier,
     look: DhikrLook = DhikrLook(),
 ) {
+    if (look.style.valley) { ValleyDhikrCard(dhikr, lang, motion, widthPx, onTap, modifier, look); return }
     val ar = lang == "ar"
     val density = LocalDensity.current
     val a = motion.appear.floatValue
@@ -218,6 +219,7 @@ fun FloatingDhikrCard(
             // Only text, but a faint shade behind it keeps it readable over a bright app.
             .drawBehind { drawRect(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.40f), Color.Transparent))) }
             .then(clickable)
+        else -> Modifier   // the valley looks are drawn by ValleyDhikrCard
     }
 
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
@@ -353,7 +355,7 @@ fun FloatingDhikrMock(dhikr: FloatingDhikr.Dhikr, lang: String, look: DhikrLook,
     }
     androidx.compose.foundation.layout.BoxWithConstraints(
         modifier.clip(RoundedCornerShape(16.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF46567A), Color(0xFF1C2338)))),
+            .background(Brush.verticalGradient(listOf(Color(0xFFE9E7EE), Color(0xFFC9C6D2)))),
     ) {
         val full = 368.dp                                       // the card's real width (340) plus its 14 dp margins
         val scale = maxWidth.value / full.value

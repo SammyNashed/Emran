@@ -63,10 +63,17 @@ import io.github.sammynashed.emran.ui.localization.Text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.ImageBitmap
+import io.github.sammynashed.emran.service.NotifArt
+import io.github.sammynashed.emran.ui.design.Brand
 
 /**
- * Settings > Prayer times in notifications. A switch, what it shows (the next prayer, or the whole day when expanded),
- * and its look, each look drawn as a small picture of the real notification so the choice is easy to make.
+ * Settings > Prayer times in notifications. A switch, then its look: every look is shown as the real notification,
+ * painted now from the same code that paints the notification, in today's sky.
  */
 @Composable
 fun PrayerStatusScreen(lang: String, onBack: () -> Unit) {
@@ -74,7 +81,7 @@ fun PrayerStatusScreen(lang: String, onBack: () -> Unit) {
     val sky = LocalSky.current
     val context = LocalContext.current
     var on by remember { mutableStateOf(PrayerStatus.isOn(context)) }
-    var content by remember { mutableStateOf(PrayerStatus.content(context)) }
+    var look by remember { mutableStateOf(PrayerStatus.look(context)) }
     val snap by produceState<PrayerStatus.Snapshot?>(null) { value = withContext(Dispatchers.IO) { PrayerStatus.snapshot(context) } }
 
     // Android 13+ asks before any notification is shown.
@@ -88,12 +95,30 @@ fun PrayerStatusScreen(lang: String, onBack: () -> Unit) {
     }
     val blocked = !NotificationManagerCompat.from(context).areNotificationsEnabled()
 
+    // Every look as the very views the notification will carry, built off the main thread for today's sky.
+    val previews by produceState<Map<NotifArt.Look, Pair<android.widget.RemoteViews, Boolean>>>(emptyMap(), snap, sky.top, sky.ground) {
+        val s = snap ?: return@produceState
+        val out = LinkedHashMap<NotifArt.Look, Pair<android.widget.RemoteViews, Boolean>>()
+        for (l in NotifArt.Look.values()) {
+            val v = withContext(Dispatchers.Default) {
+                runCatching { PrayerStatus.views(context, l, s, sky, ar, dark = true).let { (small, big, ticks) -> (big ?: small) to ticks } }.getOrNull()
+            } ?: continue
+            out[l] = v
+            value = LinkedHashMap(out)
+        }
+    }
+    // The header's own countdown, for the looks that tick there.
+    val left by produceState(0L, snap) {
+        val s = snap ?: return@produceState
+        while (true) { value = (s.times[s.next] - System.currentTimeMillis()).coerceAtLeast(0) / 1000; kotlinx.coroutines.delay(1000) }
+    }
+
     CompositionLocalProvider(LocalLayoutDirection provides if (ar) LayoutDirection.Rtl else LayoutDirection.Ltr) {
         Column(Modifier.fillMaxSize()) {
             ScreenHeader(
                 title = if (ar) "المواقيت في الإشعارات" else "Prayer times in notifications",
-                subtitle = if (ar) "إشعار هادئ يبقى في شريط الإشعارات، كأنه ودجت حيّ"
-                else "A quiet notification that stays in your notification panel, like a live widget",
+                subtitle = if (ar) "إشعار هادئ يبقى في شريط الإشعارات، سماؤه سماء الوادي في هذه الساعة"
+                else "A quiet notification that stays in your panel, with the valley's sky at this hour",
                 onBack = onBack,
                 modifier = Modifier.padding(horizontal = Space.screen),
             )
@@ -101,9 +126,6 @@ fun PrayerStatusScreen(lang: String, onBack: () -> Unit) {
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(horizontal = Space.screen).padding(bottom = 120.dp),
             ) {
-                StatusMock(content, ar, snap, Modifier.fillMaxWidth())
-                Spacer(Modifier.height(Space.md))
-
                 GlassGroup {
                     SettingsRow(
                         icon = Icons.Default.Notifications, minHeight = 50.dp,
@@ -111,83 +133,55 @@ fun PrayerStatusScreen(lang: String, onBack: () -> Unit) {
                         value = if (on) (if (ar) "مفعّل" else "On") else (if (ar) "متوقف" else "Off"),
                         onClick = { if (on) { on = false; PrayerStatus.setOn(context, false) } else turnOn() },
                     )
-                    GlassDivider()
-                    SettingsRow(
-                        icon = Icons.Default.Schedule, minHeight = 50.dp, title = if (ar) "يعرض الصلاة" else "Shows",
-                        onClick = null,
-                        trailing = {
-                            GlassSegmented(
-                                options = listOf("next" to (if (ar) "القادمة" else "Next"), "all" to (if (ar) "الكل" else "All"))
-                                    .let { if (ar) it.reversed() else it },
-                                selectedKey = if (content == PrayerStatus.Content.ALL) "all" else "next",
-                                onSelect = { content = if (it == "all") PrayerStatus.Content.ALL else PrayerStatus.Content.NEXT; PrayerStatus.setContent(context, content) },
-                                modifier = Modifier.width(170.dp),
-                            )
-                        },
-                    )
                 }
                 if (blocked && on) Text(
                     if (ar) "الإشعارات متوقفة لعِمران في إعدادات هاتفك، فلن يظهر حتى تسمح بها."
                     else "Notifications are turned off for Emran in your phone's settings, so it will not show until you allow them.",
                     color = sky.inkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(6.dp),
                 )
-                Text(
-                    if (content == PrayerStatus.Content.ALL)
-                        (if (ar) "اسحب الإشعار لأسفل لترى مواقيت اليوم كاملة." else "Pull the notification down to see the whole day.")
-                    else (if (ar) "يعرض الصلاة القادمة مع عدّ تنازلي حيّ." else "Shows the next prayer with a live countdown."),
-                    color = sky.inkSoft, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                )
+                GlassSectionLabel(if (ar) "الشكل" else "Look")
+                Spacer(Modifier.height(4.dp))
+                NotifArt.Look.values().forEach { l ->
+                    LookCard(
+                        look = l, ar = ar, picked = l == look, views = previews[l],
+                        header = if (previews[l]?.second == false) (if (ar) "عِمران · " else "Emran · ") + countdown(left) else if (ar) "عِمران · الآن" else "Emran · now",
+                        onPick = { look = l; PrayerStatus.setLook(context, l) },
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
             }
         }
     }
 }
 
-/** A small picture of the notification, with the real next prayer and times when they are known. */
+private fun countdown(sec: Long) = if (sec >= 3600) "%d:%02d:%02d".format(sec / 3600, sec / 60 % 60, sec % 60) else "%d:%02d".format(sec / 60, sec % 60)
+
+/** One look as the notification itself: the panel's own grey, its small header, and the notification's real view. */
 @Composable
-private fun StatusMock(content: PrayerStatus.Content, ar: Boolean, snap: PrayerStatus.Snapshot?, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val use24 = TimeFormat.is24(context)
-    val names = PrayerStatus.NAMES
-    val next = snap?.next ?: 2
-    fun clock(i: Int): String = snap?.let {
-        TimeFormat.full(Instant.ofEpochMilli(it.times[i]).atZone(it.zone).toLocalDateTime(), ar, use24)
-    } ?: listOf("5:12", "6:41", "12:31", "3:44", "6:12", "7:38")[i]
-    val left = snap?.let { ((it.times[it.next] - System.currentTimeMillis()) / 1000).coerceAtLeast(0) } ?: 8049L
-    val timer = "%d:%02d:%02d".format(left / 3600, left / 60 % 60, left % 60)
-    val ink = Color.White
-    val soft = Color(0xFFC9C5CF)
-    val accent = io.github.sammynashed.emran.ui.design.EmranSun
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(Color(0xFF2B2930)) // the phone's own notification shade, not ours
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(18.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(14.dp).clip(CircleShape).background(io.github.sammynashed.emran.ui.design.EmranMist))
-            Spacer(Modifier.width(7.dp))
-            Text(if (ar) "عِمران" else "Emran", color = soft, fontSize = 11.sp)
+private fun LookCard(look: NotifArt.Look, ar: Boolean, picked: Boolean, views: Pair<android.widget.RemoteViews, Boolean>?, header: String, onPick: () -> Unit) {
+    val sky = LocalSky.current
+    val shape = RoundedCornerShape(24.dp)
+    Column(Modifier.fillMaxWidth().clip(shape).clickable(onClick = onPick)) {
+        Column(
+            Modifier.fillMaxWidth().clip(shape).background(Color(0xFF2B2930))
+                .border(if (picked) 2.dp else 1.dp, if (picked) Brand.lampOrange else Color.White.copy(alpha = .06f), shape)
+                .padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+        ) {
+            Text(header, color = Color(0xFFC9C5CF), fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
+            val h = if (look == NotifArt.Look.STRIP) 46.dp else 110.dp
+            if (views != null) androidx.compose.ui.viewinterop.AndroidView(
+                factory = { android.widget.FrameLayout(it) },
+                update = { fl -> fl.removeAllViews(); fl.addView(views.first.apply(fl.context, fl)) },
+                modifier = Modifier.fillMaxWidth().height(h),
+            )
+            else Box(Modifier.fillMaxWidth().height(h).clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .04f)))
         }
-        Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${PrayerNames.name(names[next], ar)} · ${clock(next)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.weight(1f))
-            Text(timer, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, bypassNumerals = true)
-        }
-        if (content == PrayerStatus.Content.ALL) {
-            Spacer(Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth()) {
-                names.indices.forEach { i ->
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(PrayerNames.name(names[i], ar), color = if (i == next) accent else soft, fontSize = 9.sp, maxLines = 1)
-                        Text(
-                            clock(i).replace(Regex("\\s+(AM|PM|ص|م)$"), ""),
-                            color = if (i == next) accent else ink.copy(alpha = 0.85f),
-                            fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, bypassNumerals = true,
-                        )
-                    }
-                }
-            }
-        } else {
-            Text(if (ar) "الصلاة القادمة" else "Next prayer", color = soft, fontSize = 12.sp, maxLines = 1)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (ar) look.ar else look.en, color = if (picked) Brand.lampOrange else sky.ink,
+                fontSize = 16.sp, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium, modifier = Modifier.weight(1f),
+            )
+            if (picked) Box(Modifier.size(10.dp).clip(CircleShape).background(Brand.lampOrange))
         }
     }
 }

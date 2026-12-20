@@ -101,10 +101,21 @@ object FloatingDhikr {
 
     // ── how the card looks ───────────────────────────────────────────
     /** The card's look. Each has its own entrance: Classic glides down, Mushaf unfolds, Minimal fades. */
-    enum class Style(val id: String, val ar: String, val en: String, val descAr: String, val descEn: String) {
+    enum class Style(val id: String, val ar: String, val en: String, val descAr: String, val descEn: String, val valley: Boolean = false) {
+        ARCH_WINDOW("arch_window", "نافذة المحراب", "Arch window", "نافذة على شكل محراب تطل على الوادي في هذه الساعة", "A mihrab-shaped window onto the valley at this hour", true),
+        SKY("sky", "على السماء", "Written on the sky", "البطاقة كلها الوادي، والذكر مكتوب على سمائه", "The whole card is the valley, the dhikr written on its sky", true),
+        HILLS("hills", "خلف التلال", "Behind the hills", "الكلمات في السماء وتلال الوادي تمر أمامها", "The words stand in the sky, the hills pass in front of them", true),
+        ARCH("arch", "المحراب", "The arch", "البطاقة نفسها محراب ممتلئ بالوادي", "The card itself is an arch, full of the valley", true),
+        RIBBON("ribbon", "شريط", "Ribbon", "شريط صغير من الوادي أعلى الشاشة، والذكر في سطر واحد", "A small ribbon of the valley, the dhikr in one line", true),
+        SUN("sun", "الشمس ترحل", "The sun leaves with it", "تعبر الشمس البطاقة، وحين تغيب تذهب البطاقة", "The sun crosses the card; when it sets, the card goes", true),
         CLASSIC("classic", "كلاسيكي", "Classic", "بطاقة داكنة بأعمدة عِمران، تنزل من الأعلى", "Dark tile with Emran's pillars, glides down from the top"),
         MUSHAF("mushaf", "مصحف", "Mushaf", "ورقة بلون الورق القديم وحبر داكن", "Warm paper and dark ink, like a Mushaf page"),
         MINIMAL("minimal", "بسيط", "Minimal", "النص فقط، يظهر ويخفت بهدوء", "Just the text, fading in and out");
+
+        /** Height of its tile in the style picker, in dp. */
+        val mockHeight: Int get() = when (this) {
+            ARCH -> 300; ARCH_WINDOW -> 236; SKY, HILLS -> 196; SUN -> 226; RIBBON -> 84; else -> 118
+        }
     }
 
     /** Accent colours; null (first) keeps each style's own colours (indigo to orange, gold for Mushaf). */
