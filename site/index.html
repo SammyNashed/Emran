@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <style>
 @font-face { font-family: "Readex Pro"; src: url("fonts/readex_pro.ttf") format("truetype"); font-weight: 160 700; font-display: swap; }
-:root { --ink: #f6f3ea; --soft: rgba(246, 243, 234, .8); --amber: #ffb74d; --on: #1a1206; --panel: rgba(255, 255, 255, .065); --deep: #060a1c; --bar: #141a3d; --W: 320px; --tg: 76px; --T: 300px; }
+:root { --ink: #f6f3ea; --soft: rgba(246, 243, 234, .8); --amber: #ff7f24; --on: #1a1206; --panel: rgba(255, 255, 255, .065); --deep: #060a1c; --bar: #141a3d; --W: 320px; --tg: 76px; --T: 300px; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: "Readex Pro", system-ui, sans-serif; font-size: 20px; line-height: 1.6; color: var(--ink); overflow-x: clip; }
@@ -27,7 +27,7 @@ img { display: block; max-width: 100%; height: auto; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
 html { background: #0a1230; color-scheme: dark; } /* the site is dark already: browsers' forced dark modes must leave it alone (one inverted the logo to white, 2026-12-12) */
-body { background: linear-gradient(180deg, #0a1230 0%, #0d1a3e 22%, #142c55 42%, #23305e 60%, #3d2c5a 78%, #6a3542 92%, #7d3b2c 100%); min-height: 100vh; }
+body { --s1: #2a2350; --s2: #7c3f6c; --s3: #e2735c; --g: #1b1326; background: linear-gradient(180deg, var(--s1) 0%, var(--s2) 22%, var(--s3) 40%, var(--g) 58%, var(--g) 100%); background-color: var(--g); min-height: 100vh; transition: background .6s; }
 #stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .7; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' fill='white'%3E%3Ccircle cx='62' cy='94' r='1.1'/%3E%3Ccircle cx='198' cy='332' r='.8'/%3E%3Ccircle cx='369' cy='140' r='1.3'/%3E%3Ccircle cx='447' cy='406' r='.8'/%3E%3Ccircle cx='286' cy='47' r='1'/%3E%3Ccircle cx='125' cy='458' r='.9'/%3E%3C/svg%3E"); animation: twinkle 7s ease-in-out infinite; }
 @keyframes twinkle { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
 
@@ -185,12 +185,12 @@ footer { box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); }
   #free .wrap > span { font-size: 21px; }
 }
 /* Glass header + globe language menu + footer icons (2026-12-12, like Folio's bar). */
-.bar { background: rgba(16, 22, 54, .62); border: 1px solid rgba(255, 255, 255, .1); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
+.bar { background: #15111f; border: 1px solid rgba(255, 255, 255, .08); }
 .lng { position: relative; }
 .lang { display: grid; place-items: center; width: 44px; padding: 0; }
 .lang svg { width: 23px; height: 23px; }
 .lang[aria-expanded="true"] { background: rgba(255, 255, 255, .12); }
-.menu { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; min-width: 160px; padding: 6px; border-radius: 18px; background: rgba(16, 22, 54, .94); border: 1px solid rgba(255, 255, 255, .12); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 20px 40px -14px rgba(0, 0, 0, .6); transform-origin: top; animation: menuIn .18s cubic-bezier(.2, .8, .2, 1); }
+.menu { position: absolute; top: calc(100% + 10px); inset-inline-end: 0; min-width: 160px; padding: 6px; border-radius: 18px; background: #15111f; border: 1px solid rgba(255, 255, 255, .1); box-shadow: 0 20px 40px -14px rgba(0, 0, 0, .6); transform-origin: top; animation: menuIn .18s cubic-bezier(.2, .8, .2, 1); }
 .menu[hidden] { display: none; }
 @keyframes menuIn { from { opacity: 0; transform: translateY(-6px) scale(.97); } }
 .menu button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: none; color: var(--ink); font: inherit; font-size: 17px; cursor: pointer; text-align: start; }
@@ -610,5 +610,9 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
   })(t0);
 })();
 </script>
+<script>/* The valley's sky at the visitor's own hour, the same lights as the app (SkyEngine moods). */
+(function(){var h=new Date().getHours(),b=document.body.style,m=
+h<5||h>=20?["#050a1c","#0c1a3a","#1c3560","#050a16"]:h<8?["#10204a","#3c4f86","#a9869f","#101a33"]:h<16?["#285f94","#3f78ab","#6f9cb4","#17352f"]:["#2a2350","#7c3f6c","#e2735c","#1b1326"];
+b.setProperty("--s1",m[0]);b.setProperty("--s2",m[1]);b.setProperty("--s3",m[2]);b.setProperty("--g",m[3]);})();</script>
 </body>
 </html>
