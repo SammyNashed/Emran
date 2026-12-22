@@ -26,10 +26,9 @@ ul, ol { list-style: none; }
 img { display: block; max-width: 100%; height: auto; }
 :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 
-html { background: #0a1230; color-scheme: dark; } /* the site is dark already: browsers' forced dark modes must leave it alone (one inverted the logo to white, 2026-12-12) */
-body { --s1: #2a2350; --s2: #7c3f6c; --s3: #e2735c; --g: #1b1326; background: linear-gradient(180deg, var(--s1) 0%, var(--s2) 22%, var(--s3) 40%, var(--g) 58%, var(--g) 100%); background-color: var(--g); min-height: 100vh; transition: background .6s; }
-#stars { position: fixed; inset: 0; z-index: -1; pointer-events: none; opacity: .7; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' fill='white'%3E%3Ccircle cx='62' cy='94' r='1.1'/%3E%3Ccircle cx='198' cy='332' r='.8'/%3E%3Ccircle cx='369' cy='140' r='1.3'/%3E%3Ccircle cx='447' cy='406' r='.8'/%3E%3Ccircle cx='286' cy='47' r='1'/%3E%3Ccircle cx='125' cy='458' r='.9'/%3E%3C/svg%3E"); animation: twinkle 7s ease-in-out infinite; }
-@keyframes twinkle { 0%, 100% { opacity: .35; } 50% { opacity: .85; } }
+html { --g: #1b1326; background: var(--g); color-scheme: dark; } /* the site is dark already: browsers' forced dark modes must leave it alone (one inverted the logo to white, 2026-12-12) */
+body { min-height: 100vh; }
+#valley { position: fixed; top: 0; left: 0; width: 100%; height: 100vh; height: 100lvh; z-index: -1; pointer-events: none; }
 
 .bar { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); z-index: 50; width: min(640px, calc(100% - 24px)); display: flex; align-items: center; gap: 8px; padding: 7px 9px; background: var(--bar); border-radius: 999px; }
 .brand { display: flex; align-items: center; gap: 9px; margin-inline-end: auto; padding-inline: 8px; font-weight: 600; font-size: 20px; text-decoration: none; }
@@ -115,7 +114,7 @@ h2.t { font-size: clamp(36px, 5.2vw, 76px); line-height: 1.16; font-weight: 600;
 .path { display: flex; align-items: center; gap: 12px; margin-top: 18px; font-size: 20px; font-weight: 500; }
 .path svg { width: 26px; height: 26px; color: var(--amber); flex: none; }
 #free p { font-size: clamp(25px, 2.5vw, 36px); line-height: 1.45; margin-top: 18px; max-width: 26em; }
-footer { background: var(--deep); padding: 70px 22px 34px; overflow: hidden; }
+footer { background: none; padding: 70px 22px 34px; overflow: hidden; }
 footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; font-weight: 600; text-align: center; }
 .links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 28px; font-size: 20px; }
 .links a { display: inline-flex; align-items: center; min-height: 44px; text-underline-offset: 4px; }
@@ -132,6 +131,8 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
   #install .wrap, #updates .wrap { grid-template-columns: 1fr; gap: 32px; }
   .bar .lang { padding: 0 9px; }
   .hero p.sub { margin-bottom: 18px; }
+  .hero { padding-top: 34px; }
+  html:not(.pin) .hero { min-height: calc(100vh - 110px); min-height: calc(100svh - 110px); }
   .meta a { margin-inline-start: 0; display: flex; justify-content: center; }
 }
 .js .rv { opacity: 0; transform: translateY(28px); transition: opacity .75s cubic-bezier(.2, .8, .2, 1), transform .75s cubic-bezier(.2, .8, .2, 1); transition-delay: var(--d, 0s); }
@@ -142,10 +143,9 @@ footer .name { display: block; font-size: min(27vw, 360px); line-height: 1.15; f
 }
 /* Polish 2026-12-12: edges, cards, rhythm. The section intros are <span>s, so the old "p" rules never applied. */
 .stage { position: relative; }
-.stage::before { content: ""; position: absolute; inset-inline: 0; top: -8vh; height: 78vh; pointer-events: none; z-index: 0; background: radial-gradient(ellipse 46% 58% at 50% 34%, rgba(255, 183, 77, .12), rgba(255, 183, 77, 0) 72%); }
 .hero { position: relative; z-index: 3; }
-.hero h1 { margin-bottom: 14px; }
-.hero p.sub { color: var(--soft); }
+.hero h1 { margin-bottom: 14px; } html[lang="ar"] .hero h1 { margin-bottom: 24px; }
+.hero { color: var(--sky-ink, var(--ink)); padding-top: clamp(26px, 6vh, 68px); } .hero p.sub, .hero .meta { color: inherit; opacity: .9; }
 .bar { border: 1px solid rgba(255, 255, 255, .08); box-shadow: 0 12px 34px -12px rgba(0, 0, 0, .55); }
 html.pin .pan { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .07); }
 .ph { box-shadow: 0 40px 80px -30px rgba(0, 0, 0, .7); }
@@ -170,7 +170,6 @@ section { padding: 110px 22px; }
 #free .wrap { text-align: center; }
 #free .wrap::before { content: ""; display: block; width: 54px; height: 54px; margin: 0 auto 30px; border-radius: 50%; box-shadow: -13px 8px 0 0 var(--amber); transform: translateX(7px); }
 #free .wrap > span { font-size: clamp(22px, 2.2vw, 30px); line-height: 1.55; max-width: 30em; margin: 20px auto 0; }
-footer { box-shadow: 0 -1px 0 rgba(255, 255, 255, .06); }
 .links { color: var(--soft); }
 @media (max-width: 899px) {
   section { padding: 76px 18px; }
@@ -265,7 +264,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
 </style>
 </head>
 <body>
-<div id="stars" aria-hidden="true"></div>
+<canvas id="valley" aria-hidden="true"></canvas>
 
 <header class="bar">
   <a class="brand" href="./"><img src="img/icon.svg" alt="" width="32" height="32"><span data-ar="عِمران" data-en="Emran">عِمران</span></a>
@@ -468,6 +467,7 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
     });
   });
   spy();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { var c = cur; cur = undefined; mark(c); }); // widths change when the font arrives
   var sBtn = document.getElementById('secBtn'), sMenu = document.getElementById('secMenu');
   function secOpen(on, kb) { sMenu.hidden = !on; sBtn.setAttribute('aria-expanded', on); if (on && kb) sMenu.querySelector('a').focus(); }
   sBtn.addEventListener('click', function (e) { e.stopPropagation(); if (!menu.hidden) openMenu(false); secOpen(sMenu.hidden, e.detail === 0); });
@@ -610,9 +610,71 @@ html[dir="rtl"] .maker { padding: 8px 8px 8px 20px; } html[dir="ltr"] .maker { p
   })(t0);
 })();
 </script>
-<script>/* The valley's sky at the visitor's own hour, the same lights as the app (SkyEngine moods). */
-(function(){var h=new Date().getHours(),b=document.body.style,m=
-h<5||h>=20?["#050a1c","#0c1a3a","#1c3560","#050a16"]:h<8?["#10204a","#3c4f86","#a9869f","#101a33"]:h<16?["#285f94","#3f78ab","#6f9cb4","#17352f"]:["#2a2350","#7c3f6c","#e2735c","#1b1326"];
-b.setProperty("--s1",m[0]);b.setProperty("--s2",m[1]);b.setProperty("--s3",m[2]);b.setProperty("--g",m[3]);})();</script>
+<script src="valley.js"></script>
+<script>
+/* The app's own valley behind the page, at the visitor's hour. Scrolling lets the day go on: the sun sets as you
+   leave the top, and the page ends at night over the lit village (a night visitor scrolls towards Fajr).
+   Test an hour with ?hour=12.5 */
+(function () {
+  var V = window.EmranValley, cv = document.getElementById('valley');
+  if (!V || !cv.getContext) return;
+  var root = document.documentElement, painter = V.painter(cv), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MIN = 60000, now = new Date(), q = parseFloat(new URLSearchParams(location.search).get('hour'));
+  var day = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  // A picture, not a timetable: sunrise and sunset for this day of the year at 34 degrees north are close enough.
+  var doy = (day - new Date(now.getFullYear(), 0, 1).getTime()) / 864e5, dec = -23.44 * Math.cos((doy + 10) / 365 * 2 * Math.PI) * Math.PI / 180;
+  var half = Math.acos(-Math.tan(34 * Math.PI / 180) * Math.tan(dec)) * 12 / Math.PI * 60 + 5, noon = 12.2 * 60;
+  var at = function (m) { return day + m * MIN; };
+  var T = { fajr: at(noon - half - 85), sunrise: at(noon - half), dhuhr: at(noon), asr: at(noon + half * .56), maghrib: at(noon + half), isha: at(noon + half + 82), tomorrowFajr: at(1440 + noon - half - 85) };
+  var start = isNaN(q) ? now.getTime() : at(q * 60), first, last;
+  if (start < T.fajr - 80 * MIN) start += 1440 * MIN;
+  if (start > T.isha - 10 * MIN) { first = Math.max(start, T.isha); last = T.tomorrowFajr - 45 * MIN; if (last > T.tomorrowFajr - 80 * MIN) T.tomorrowFajr = Infinity, T.fajr += 1440 * MIN, T.sunrise += 1440 * MIN, T.dhuhr += 1440 * MIN, T.asr += 1440 * MIN, T.maghrib += 1440 * MIN, T.isha += 1440 * MIN, T.tomorrowFajr = T.fajr + 1440 * MIN; if (first > last) last = first; }
+  else { first = Math.max(start, T.maghrib + 6 * MIN); last = Math.max(first, T.isha + 20 * MIN); }
+
+  var clamp = function (v) { return Math.max(0, Math.min(1, v)); }, ease = function (x) { return x * x * (3 - 2 * x); }, mix = function (a, b, t) { return a + (b - a) * t; };
+  var shownA = 0, shownB = 0, shownC = 0, lightAt = 0, inkWas = null, dirty = true;
+  function where() {
+    var vh = innerHeight, max = Math.max(1, root.scrollHeight - vh), y = Math.max(0, scrollY);
+    return [clamp(y / (vh * .8)), clamp((y - vh * .8) / Math.max(1, max - vh * 1.6)), clamp((y - max + vh * .75) / (vh * .75))];
+  }
+  function light() {
+    var ms = mix(mix(start, first, ease(shownA)), last, ease(shownB));
+    if (Math.abs(ms - lightAt) < MIN * .7) return;
+    lightAt = ms;
+    var sky = V.compute(ms, T), st = root.style;
+    painter.set({ sky: sky });
+    st.setProperty('--g', V.css(sky.ground));
+    st.setProperty('--panel', V.css(sky.ground, .66));
+    if (inkWas !== sky.dark) { inkWas = sky.dark; st.setProperty('--sky-ink', sky.dark ? V.css(sky.ink) : ''); }
+  }
+  painter.set({ place: { sun: .955, moon: .93, birds: .9 } }); // beside the headlines, not behind them
+  function camera() {
+    var a = ease(shownA), c = ease(shownC), top = hills;
+    painter.set({ scene: { horizon: mix(mix(top, .44, a), .52, c), unit: 1, veil: mix(.5 * a, .12, c) }, mirrored: root.dir === 'rtl' });
+  }
+  // The hills begin under the last line of the title block, so no word stands on them.
+  var hero = document.getElementById('hero'), meta = hero.querySelector('.meta'), hills = .62;
+  function ground() { hills = Math.max(.52, Math.min(.78, (hero.offsetTop + meta.offsetTop + meta.offsetHeight + cv.clientHeight * .062) / cv.clientHeight)); dirty = true; }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(ground);
+  new MutationObserver(function () { ground(); if (calm) requestAnimationFrame(frame); }).observe(root, { attributes: true, attributeFilter: ['lang'] });
+  function fit() { ground(); if (painter.size(cv.clientWidth, cv.clientHeight, Math.min(devicePixelRatio || 1, cv.clientWidth > 1500 ? 1 : 1.5))) dirty = true; }
+  var before = 0, clock = 40;
+  function frame(t) {
+    if (!calm) requestAnimationFrame(frame);
+    var dt = Math.min(.1, (t - before) / 1000), w = where();
+    var moving = Math.abs(w[0] - shownA) + Math.abs(w[1] - shownB) + Math.abs(w[2] - shownC) > .0008;
+    if (!moving && !dirty && t - before < 40) return; // about 24 pictures a second at rest, as in the app
+    before = t; clock += dt; dirty = false;
+    var k = calm || !dt ? 1 : 1 - Math.exp(-dt * 9);
+    shownA = mix(shownA, w[0], k); shownB = mix(shownB, w[1], k); shownC = mix(shownC, w[2], k);
+    light(); camera(); painter.draw(clock);
+  }
+  addEventListener('resize', function () { fit(); if (calm) frame(performance.now()); });
+  if (calm) addEventListener('scroll', function () { requestAnimationFrame(frame); }, { passive: true });
+  fit(); var w0 = where(); shownA = w0[0]; shownB = w0[1]; shownC = w0[2];
+  light(); camera(); painter.draw(clock);
+  requestAnimationFrame(frame);
+})();
+</script>
 </body>
 </html>
