@@ -67,15 +67,27 @@
       <strong>Calendar</strong><br />
       Hijri and Gregorian dates, a month grid, and the days left to Ramadan, Eid and Arafah.
     </td>
-    <td width="33%" valign="middle" align="center">
+    <td width="33%" valign="top" align="center">
+      <img src="docs/media/valley-adhkar-en.webp" alt="The adhkar list" width="230" /><br />
       <strong>Adhkar</strong><br />
-      Morning, evening, after prayer, before sleep and on waking. All 128 chapters of Hisn al-Muslim, and your own adhkar.<br /><br />
+      Morning, evening, after prayer, before sleep and on waking. All 128 chapters of Hisn al-Muslim, and your own adhkar.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/media/valley-tasbeeh-en.webp" alt="The tasbeeh counter" width="230" /><br />
       <strong>Tasbeeh</strong><br />
-      A string of beads with sound and vibration, the classic tasbihat, your own, and a Friday challenge.<br /><br />
+      A string of beads with sound and vibration, the classic tasbihat, your own, and a Friday challenge.
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/media/valley-qibla-en.webp" alt="The Qibla compass" width="230" /><br />
       <strong>Qibla</strong><br />
-      A compass that turns you toward the Kaaba. Optionally show the direction through your camera; nothing is recorded.<br /><br />
+      A compass that turns you toward the Kaaba. Optionally show the direction through your camera; nothing is recorded.
+    </td>
+    <td width="33%" valign="top" align="center">
+      <img src="docs/media/valley-khatmah-en.webp" alt="A group khatmah: progress, the last 7 days, and what is finished, being read and free" width="230" /><br />
       <strong>Khatmah</strong><br />
-      The 30 juz sit on a shelf: slide along it, take a juz, and it stays yours until you let it go. Keep your own khatmah, or read one together with friends.
+      The 30 juz sit on a shelf: slide along it, take a juz, and it stays yours until you let it go. Keep your own khatmah, or read one together with friends and watch the group get closer to finishing.
     </td>
   </tr>
 </table>
