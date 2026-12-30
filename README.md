@@ -31,7 +31,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/hero.webp" alt="Emran: the Madinah mushaf, the home screen at night and the home screen by day" width="100%" />
+  <img src="docs/media/valley-hero-en.webp" alt="Emran: the Qur'an page, the home screen at Isha and the Hijri calendar" width="100%" />
 </p>
 
 <br />
@@ -41,7 +41,7 @@
 <table>
   <tr>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/home-day.webp" alt="Home screen with the countdown to the next prayer" width="230" /><br />
+      <img src="docs/media/valley-home-en.webp" alt="The home screen at Isha, with the next prayer and the ayah of the day" width="230" /><br />
       <strong>Prayer times</strong><br />
       A countdown to the next adhan and iqama, the day's prayers at a glance, and the ayah of the day. Calculated on your phone, with 17 methods and 164 built-in cities.
     </td>
@@ -58,36 +58,24 @@
   </tr>
   <tr>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/hadith-list.webp" alt="Sahih al-Bukhari, first chapter" width="230" /><br />
+      <img src="docs/media/valley-hadith-en.webp" alt="The hadith library" width="230" /><br />
       <strong>Hadith</strong><br />
       Sahih only: Bukhari and Muslim in full, and from the Sunan what al-Albani graded sahih. Each book is a download of under 3 MB.
     </td>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/adhkar.webp" alt="Adhkar categories" width="230" /><br />
-      <strong>Adhkar</strong><br />
-      Morning, evening, after prayer, before sleep and on waking. All 128 chapters of Hisn al-Muslim, and your own adhkar.
-    </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/tasbeeh.webp" alt="Tasbeeh with a string of beads" width="230" /><br />
-      <strong>Tasbeeh</strong><br />
-      A string of beads with sound and vibration, the classic tasbihat, your own, and a Friday challenge.
-    </td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/qibla.webp" alt="Qibla direction on a prayer rug" width="230" /><br />
-      <strong>Qibla</strong><br />
-      A compass that turns you toward the Kaaba. Optionally show the direction through your camera; nothing is recorded.
-    </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/calendar.webp" alt="Hijri calendar" width="230" /><br />
+      <img src="docs/media/valley-calendar-en.webp" alt="Hijri calendar" width="230" /><br />
       <strong>Calendar</strong><br />
       Hijri and Gregorian dates, a month grid, and the days left to Ramadan, Eid and Arafah.
     </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/khatmah-shelf.webp" alt="Khatmah: thirty juz on a shelf of glass volumes" width="230" /><br />
+    <td width="33%" valign="middle" align="center">
+      <strong>Adhkar</strong><br />
+      Morning, evening, after prayer, before sleep and on waking. All 128 chapters of Hisn al-Muslim, and your own adhkar.<br /><br />
+      <strong>Tasbeeh</strong><br />
+      A string of beads with sound and vibration, the classic tasbihat, your own, and a Friday challenge.<br /><br />
+      <strong>Qibla</strong><br />
+      A compass that turns you toward the Kaaba. Optionally show the direction through your camera; nothing is recorded.<br /><br />
       <strong>Khatmah</strong><br />
-      The 30 juz sit on a shelf of glass volumes: slide along it, take a juz, and it stays yours until you let it go. Keep your own khatmah, or read one together with friends.
+      The 30 juz sit on a shelf: slide along it, take a juz, and it stays yours until you let it go. Keep your own khatmah, or read one together with friends.
     </td>
   </tr>
 </table>
@@ -107,20 +95,10 @@
       </ul>
     </td>
     <td width="240" valign="middle" align="center">
-      <img src="docs/media/battery-guide.webp" alt="The battery setup guide" width="220" />
+      <img src="docs/media/valley-adhan-en.webp" alt="The adhan settings" width="220" />
     </td>
   </tr>
 </table>
-
-<br />
-
-## See it move
-
-<p align="center">
-  <img src="docs/media/tour.webp" alt="A short tour: home, tasbeeh, the Qur'an" width="300" />
-</p>
-
-<p align="center"><sub>In Arabic, right-to-left. Every screen works in English too.</sub></p>
 
 <br />
 
@@ -211,7 +189,7 @@ Speech is aligned to the Qur'anic text on the phone by [RATL](https://github.com
 
 <br />
 
-Twenty glass widgets: the next prayer with a live countdown, the day's prayers as a table, a row or a progress bar, clocks in Western or Arabic digits, the weekday and Hijri month in Arabic calligraphy, the Hijri and Gregorian dates, a month calendar, the year in dots, the ayah of the day and the next occasion. They redraw at every prayer time and at midnight, so a phone that holds back background work can't leave one stuck on the wrong prayer.
+Twenty widgets: the next prayer with a live countdown, the day's prayers as a table, a row or a progress bar, clocks in Western or Arabic digits, the weekday and Hijri month in Arabic calligraphy, the Hijri and Gregorian dates, a month calendar, the year in dots, the ayah of the day and the next occasion. They redraw at every prayer time and at midnight, so a phone that holds back background work can't leave one stuck on the wrong prayer.
 
 <p align="center">
   <img src="docs/screenshots/widgets.png" alt="Emran widgets" width="760" />
@@ -225,7 +203,6 @@ Twenty glass widgets: the next prayer with a live countdown, the day's prayers a
 <br />
 
 * **Kotlin 2.2** and **Jetpack Compose**, MVVM with `StateFlow`
-* **AGSL** shaders for the sky, a custom liquid-glass dock and frosted panes
 * **Media3** for recitation (gapless per-ayah playlists, media session)
 * **ONNX Runtime** running RATL's alignment model for Hifz
 * Bitmap-drawn **RemoteViews** widgets redrawn by exact alarms, **Room**, **WorkManager**, **AlarmManager**

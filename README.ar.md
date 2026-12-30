@@ -33,7 +33,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/hero-ar.webp" alt="عِمران: الرئيسية وقت المغرب، والرئيسية ليلًا، ومصحف المدينة على سورة الكهف" width="100%" />
+  <img src="docs/media/valley-hero-ar.webp" alt="عِمران: التقويم الهجري، والرئيسية وقت العشاء، ومصحف المدينة على سورة الكهف" width="100%" />
 </p>
 
 <br />
@@ -43,7 +43,7 @@
 <table dir="rtl">
   <tr>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/ar-home-night.webp" alt="الرئيسية مع العدّ التنازلي للصلاة القادمة" width="230" /><br />
+      <img src="docs/media/valley-home-ar.webp" alt="الرئيسية وقت العشاء، مع الصلاة القادمة وآية اليوم" width="230" /><br />
       <strong>مواقيت الصلاة</strong><br />
       عدّ تنازلي للأذان والإقامة، وصلوات اليوم في نظرة، وآية اليوم. تُحسب على هاتفك، بسبع عشرة طريقة حساب و١٦٤ مدينة جاهزة.
     </td>
@@ -60,36 +60,24 @@
   </tr>
   <tr>
     <td width="33%" valign="top" align="center">
-      <img src="docs/screenshots/hadith.png" alt="مكتبة الأحاديث" width="230" /><br />
+      <img src="docs/media/valley-hadith-ar.webp" alt="مكتبة الأحاديث" width="230" /><br />
       <strong>الحديث</strong><br />
       الصحيح فقط: البخاري ومسلم كاملين، ومن السنن ما صحّحه الألباني. كل كتاب تنزيلٌ أقل من ٣ ميغابايت.
     </td>
     <td width="33%" valign="top" align="center">
-      <img src="docs/media/adhkar.webp" alt="أقسام الأذكار" width="230" /><br />
-      <strong>الأذكار</strong><br />
-      أذكار الصباح والمساء وبعد الصلاة وقبل النوم وعند الاستيقاظ. أبواب حصن المسلم كلها (١٢٨ بابًا)، وأذكارك أنت.
-    </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/tasbeeh.webp" alt="المسبحة بحبّاتها" width="230" /><br />
-      <strong>التسبيح</strong><br />
-      مسبحة بصوت واهتزاز، فيها التسبيحات المعروفة وتسبيحاتك أنت، وتحدّي يوم الجمعة.
-    </td>
-  </tr>
-  <tr>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/qibla.webp" alt="اتجاه القبلة على سجادة صلاة" width="230" /><br />
-      <strong>القبلة</strong><br />
-      بوصلة توجّهك نحو الكعبة، ويمكنك أن ترى الاتجاه عبر الكاميرا إن أردت، دون أن يُسجَّل شيء.
-    </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/screenshots/calendar.png" alt="التقويم الهجري" width="230" /><br />
+      <img src="docs/media/valley-calendar-ar.webp" alt="التقويم الهجري" width="230" /><br />
       <strong>التقويم</strong><br />
       التاريخ الهجري والميلادي معًا، وشبكة الشهر، وكم بقي لرمضان والعيد ويوم عرفة.
     </td>
-    <td width="33%" valign="top" align="center">
-      <img src="docs/media/khatmah-shelf.webp" alt="الختمة: ثلاثون جزءًا على رفّ" width="230" /><br />
+    <td width="33%" valign="middle" align="center">
+      <strong>الأذكار</strong><br />
+      أذكار الصباح والمساء وبعد الصلاة وقبل النوم وعند الاستيقاظ. أبواب حصن المسلم كلها (١٢٨ بابًا)، وأذكارك أنت.<br /><br />
+      <strong>التسبيح</strong><br />
+      مسبحة بصوت واهتزاز، فيها التسبيحات المعروفة وتسبيحاتك أنت، وتحدّي يوم الجمعة.<br /><br />
+      <strong>القبلة</strong><br />
+      بوصلة توجّهك نحو الكعبة، ويمكنك أن ترى الاتجاه عبر الكاميرا إن أردت، دون أن يُسجَّل شيء.<br /><br />
       <strong>الختمة</strong><br />
-      الأجزاء الثلاثون على رفّ من المجلّدات الزجاجية: مرّر عليها، وخذ جزءًا فيبقى لك حتى تتخلّى عنه. اختم وحدك، أو مع أصحابك.
+      الأجزاء الثلاثون على رفّ من المجلّدات: مرّر عليها، وخذ جزءًا فيبقى لك حتى تتخلّى عنه. اختم وحدك، أو مع أصحابك.
     </td>
   </tr>
 </table>
@@ -109,20 +97,10 @@
       </ul>
     </td>
     <td width="240" valign="middle" align="center">
-      <img src="docs/screenshots/adhan.png" alt="إعدادات الأذان" width="220" />
+      <img src="docs/media/valley-adhan-ar.webp" alt="إعدادات الأذان" width="220" />
     </td>
   </tr>
 </table>
-
-<br />
-
-## شاهده يتحرّك
-
-<p align="center">
-  <img src="docs/media/tour.webp" alt="جولة قصيرة: الرئيسية، والتسبيح، والقرآن" width="300" />
-</p>
-
-<p align="center"><sub>بالعربية ومن اليمين إلى اليسار. وكل شاشة تعمل بالإنجليزية أيضًا.</sub></p>
 
 <br />
 
@@ -214,7 +192,7 @@
 
 <br />
 
-عشرون أداة زجاجية: الصلاة القادمة مع عدّ تنازلي حي، وصلوات اليوم جدولًا أو صفًّا أو شريط تقدّم، وساعات بالأرقام الغربية أو العربية، واليوم والشهر الهجري بالخط العربي، والتاريخان الهجري والميلادي، وتقويم الشهر، والسنة بالنقاط، وآية اليوم، والمناسبة القادمة. وتُعاد رسمها عند كل صلاة وعند منتصف الليل، فلا يبقى الهاتف الذي يقيّد العمل في الخلفية عالقًا على صلاة خاطئة.
+عشرون أداة: الصلاة القادمة مع عدّ تنازلي حي، وصلوات اليوم جدولًا أو صفًّا أو شريط تقدّم، وساعات بالأرقام الغربية أو العربية، واليوم والشهر الهجري بالخط العربي، والتاريخان الهجري والميلادي، وتقويم الشهر، والسنة بالنقاط، وآية اليوم، والمناسبة القادمة. وتُعاد رسمها عند كل صلاة وعند منتصف الليل، فلا يبقى الهاتف الذي يقيّد العمل في الخلفية عالقًا على صلاة خاطئة.
 
 <p align="center">
   <img src="docs/screenshots/widgets.png" alt="أدوات عِمران" width="760" />
@@ -229,7 +207,6 @@
 
 <ul>
   <li><strong>Kotlin 2.2</strong> و<strong>Jetpack Compose</strong>، بنمط MVVM مع <code>StateFlow</code></li>
-  <li>مظلّلات <strong>AGSL</strong> للسماء، وشريط زجاجي سائل مخصّص، وألواح زجاج مُعتّم</li>
   <li><strong>Media3</strong> للتلاوة (قوائم آيات متتالية بلا انقطاع، وجلسة وسائط)</li>
   <li><strong>ONNX Runtime</strong> لتشغيل نموذج RATL في وضع الحفظ</li>
   <li>أدوات <strong>RemoteViews</strong> مرسومة كصور تُحدَّث بمنبّهات دقيقة، و<strong>Room</strong> و<strong>WorkManager</strong> و<strong>AlarmManager</strong></li>
